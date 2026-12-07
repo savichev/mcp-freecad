@@ -77,6 +77,26 @@ Restart Claude Desktop to load the configuration, keep FreeCAD open with its RPC
 server running, and ask Claude to create a model. Connections use `localhost` by
 default.
 
+## Docker
+
+The container holds only the MCP server; FreeCAD and the addon stay on the host.
+
+A ready-made multi-architecture image is published on GitHub Container Registry —
+pull it instead of building from source:
+
+```bash
+docker pull ghcr.io/savichev/mcp-freecad:latest
+docker run --rm --init --network host ghcr.io/savichev/mcp-freecad:latest
+```
+
+With `--network host` the container reaches the addon at `localhost:9875` and
+serves MCP at `http://localhost:8000/mcp` — no tokens or extra setup (Linux only).
+The build-from-a-cloned-repository variant is `docker build -t freecad-mcp .`,
+then the same run with the `freecad-mcp` tag. Bridge networking, Claude Desktop
+over stdio and the no-token variant — [docs/docker.md](docs/docker.md).
+
+`execute_code_headless` is unavailable in the image (no FreeCADCmd inside).
+
 ## Documentation
 
 | Guide | Contents |
