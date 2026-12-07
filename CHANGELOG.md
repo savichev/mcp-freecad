@@ -9,6 +9,17 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.0] - 2026-12-07
+
+### Added
+
+- `import_file` accepts DXF (.dxf): imported through FreeCAD's bundled C++ reader as 2D Draft geometry (lines, circles, arcs) plus the drawing's layers, with no ezdxf dependency.
+- `create_pattern`: repeat body features as a `PartDesign::LinearPattern` (direction reference + total span) or `PartDesign::PolarPattern` (axis reference + angle), chained into the body from its Tip.
+
+### Changed
+
+- RPC protocol version bumped to 12 (new `create_pattern` method); `create_pattern` is blocked in restricted mode like the rest of Part Design.
+
 ## [0.7.1] - 2026-12-07
 
 ### Fixed
