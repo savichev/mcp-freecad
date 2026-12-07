@@ -41,6 +41,7 @@ from .operations import (
     create_body_operation,
     create_drawing_page_operation,
     create_document_operation,
+    create_joint_operation,
     create_link_operation,
     create_object_operation,
     create_pad_operation,
@@ -67,9 +68,11 @@ from .operations import (
     get_task_status_operation,
     get_rpc_status_operation,
     get_view_operation,
+    ground_component_operation,
     import_file_operation,
     insert_part_from_library_operation,
     list_documents_operation,
+    list_joints_operation,
     measure_angle_operation,
     measure_distance_operation,
     reload_document_operation,
@@ -80,6 +83,7 @@ from .operations import (
     set_expression_operation,
     set_placement_operation,
     set_spreadsheet_operation,
+    solve_assembly_operation,
 )
 from .prompt_text import ASSET_CREATION_STRATEGY
 from .responses import (
@@ -170,6 +174,9 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 13: FEM mesh generation shells out to the external Gmsh
     # binary, blocked like the rest of the FEM family.
     "fem_mesh",
+    # Protocol 13: assembly joints are solver-driven modelling; the joint
+    # inventory (list_joints) stays visible as read-only diagnostics.
+    "create_joint", "ground_component", "solve_assembly",
     # Protocol 12 (node pool): node management and task submission are
     # owner-level operations (submit runs arbitrary code), hidden in restricted
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
@@ -2501,6 +2508,147 @@ def fem_mesh(
         analysis_name,
         include_screenshot,
         view_name,
+    )
+
+
+@tool
+def create_joint(
+    ctx: Context,
+    doc_name: str,
+    name: str,
+    joint_type: Literal["Fixed", "Revolute", "Cylindrical", "Slider", "Ball", "Distance",
+                        "Parallel", "Perpendicular", "Angle", "RackPinion", "Screw", "Gears", "Belt"],
+    reference1: dict[str, Any],
+    reference2: dict[str, Any],
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Create an assembly joint between two object references.
+
+    Works with FreeCAD 1.1's Assembly workbench (Assembly::AssemblyObject,
+    create one first with create_object). ``assembly_name`` defaults to the
+    document's only assembly. Each reference locates the joint coordinate
+    system on an object: ``{"object": "Box1", "element": "Face1",
+    "vertex": "Vertex1"}`` -- the element is a face or edge and the vertex
+    picks the attachment point on it; both names must resolve inside the
+    assembly. Creating the joint pre-solves the two parts so the coordinate
+    systems meet; call solve_assembly for the full constraint solve (ground
+    a component first with ground_component for predictable movement).
+
+    The tool needs the FreeCAD GUI (RPC running inside FreeCAD).
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        name: Name for the joint object.
+        joint_type: The joint type (Fixed, Revolute, Cylindrical, Slider, Ball, Distance, Parallel, Perpendicular, Angle, RackPinion, Screw, Gears, Belt).
+        reference1: First joint connector: {"object", "element", "vertex"}.
+        reference2: Second joint connector: {"object", "element", "vertex"}.
+        assembly_name: Assembly to join; defaults to the document's only assembly.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
+    """
+    return create_joint_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        name,
+        joint_type,
+        reference1,
+        reference2,
+        assembly_name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def ground_component(
+    ctx: Context,
+    doc_name: str,
+    object_name: str,
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Fix one component of an assembly in place.
+
+    The solver keeps a grounded component where it is and moves the others
+    to satisfy the joints. ``assembly_name`` defaults to the document's only
+    assembly; ``object_name`` must be a component inside it. Grounding an
+    already grounded component is refused. The tool needs the FreeCAD GUI.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        object_name: Assembly component to ground.
+        assembly_name: Assembly to ground within; defaults to the document's only assembly.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
+    """
+    return ground_component_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        object_name,
+        assembly_name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def solve_assembly(
+    ctx: Context,
+    doc_name: str,
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Run the assembly solver so the joints are satisfied.
+
+    The ungrounded parts move to meet the joint coordinate systems.
+    ``assembly_name`` defaults to the document's only assembly. A non-zero
+    solver status is reported as a failure. The tool needs the FreeCAD GUI.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        assembly_name: Assembly to solve; defaults to the document's only assembly.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
+    """
+    return solve_assembly_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        assembly_name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def list_joints(
+    ctx: Context,
+    doc_name: str,
+    assembly_name: str | None = None,
+) -> list[TextContent]:
+    """List the joints and grounded components of an assembly (read-only).
+
+    Reports every joint (type and its two references) and every grounded
+    component. ``assembly_name`` selects one assembly; by default all
+    assemblies in the document are listed. The tool needs the FreeCAD GUI.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        assembly_name: Assembly to list; defaults to all assemblies.
+    """
+    return list_joints_operation(
+        get_freecad_connection(),
+        doc_name,
+        assembly_name,
     )
 
 

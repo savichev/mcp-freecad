@@ -11,6 +11,7 @@ from .core import (
     create_body_operation,
     create_drawing_page_operation,
     create_document_operation,
+    create_joint_operation,
     create_link_operation,
     create_object_operation,
     create_pad_operation,
@@ -37,9 +38,11 @@ from .core import (
     get_task_status_operation,
     get_rpc_status_operation,
     get_view_operation,
+    ground_component_operation,
     import_file_operation,
     insert_part_from_library_operation,
     list_documents_operation,
+    list_joints_operation,
     measure_angle_operation,
     measure_distance_operation,
     reload_document_operation,
@@ -50,6 +53,7 @@ from .core import (
     set_expression_operation,
     set_placement_operation,
     set_spreadsheet_operation,
+    solve_assembly_operation,
 )
 
 __all__ = [
@@ -65,6 +69,7 @@ __all__ = [
     "create_body_operation",
     "create_drawing_page_operation",
     "create_document_operation",
+    "create_joint_operation",
     "create_link_operation",
     "create_object_operation",
     "create_pad_operation",
@@ -91,9 +96,11 @@ __all__ = [
     "get_task_status_operation",
     "get_rpc_status_operation",
     "get_view_operation",
+    "ground_component_operation",
     "import_file_operation",
     "insert_part_from_library_operation",
     "list_documents_operation",
+    "list_joints_operation",
     "measure_angle_operation",
     "measure_distance_operation",
     "reload_document_operation",
@@ -104,4 +111,5 @@ __all__ = [
     "set_expression_operation",
     "set_placement_operation",
     "set_spreadsheet_operation",
+    "solve_assembly_operation",
 ]
