@@ -8,7 +8,7 @@ authors = [
     { name = "neka-nat", email = "nekanat.stock@gmail.com" }
 ]
 maintainers = [
-    { name = "savichev", email = "savicheval@gmail.com" }
+    { name = "Alexandr Savichev", email = "savicheval@gmail.com" }
 ]
 license = { text = "MIT" }
 requires-python = ">=3.12"
