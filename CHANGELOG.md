@@ -9,7 +9,7 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
-## [Unreleased]
+## [0.4.0] - 2026-12-07
 
 ### Added
 

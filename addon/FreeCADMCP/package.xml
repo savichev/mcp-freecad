@@ -2,7 +2,7 @@
 <package format="1" xmlns="https://wiki.freecad.org/Package_Metadata">
   <name>FreeCAD MCP</name>
   <description>Control FreeCAD from AI assistants via the Model Context Protocol — XML-RPC server addon with GUI-thread dispatch, screenshots, TechDraw drawings, measurements, Draft arrays, file transfer, parts library and FEM helpers.</description>
-  <version>0.3.0</version>
+  <version>0.4.0</version>
   <date>2026-12-07</date>
   <maintainer email="savicheval@gmail.com">Alexandr Savichev</maintainer>
   <license>MIT</license>
