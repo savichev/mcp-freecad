@@ -27,16 +27,29 @@ You need FreeCAD and [uv / uvx](https://docs.astral.sh/uv/guides/tools/).
 FreeCAD MCP has two components: an addon running inside FreeCAD and an MCP server
 launched by your client.
 
+> **Prefer Docker?** The MCP server also runs as a ready-made multi-architecture
+> image on GitHub Container Registry — pull it instead of building from source:
+>
+> ```bash
+> docker pull ghcr.io/savichev/mcp-freecad:latest
+> ```
+>
+> See the [Docker guide](docs/docker.md) for run options (host networking,
+> Claude Desktop over stdio, bridge network).
+
 ### 1. Install and start the FreeCAD addon
 
 ```bash
 git clone https://github.com/savichev/mcp-freecad.git
 cd mcp-freecad
+python3 scripts/install_addon.py
 ```
 
-Copy `addon/FreeCADMCP` into your [FreeCAD addon directory](docs/installation.md#addon-directory),
-then restart FreeCAD. Select the **MCP Addon** workbench and click
-**Start RPC Server** in the **FreeCAD MCP** toolbar.
+`scripts/install_addon.py` links `addon/FreeCADMCP` into your [FreeCAD addon directory](docs/installation.md#addon-directory)
+(Linux default `~/.local/share/FreeCAD/Mod`); use `--copy` for a real copy or `--mod-dir`
+for another location, and `--check` to confirm the running server picked it up. Restart
+FreeCAD, select the **MCP Addon** workbench and click **Start RPC Server** in the
+**FreeCAD MCP** toolbar.
 
 See the [installation guide](docs/installation.md) for platform-specific commands
 and screenshots.
