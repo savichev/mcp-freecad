@@ -80,6 +80,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build the MCP server image
-        run: docker build -t freecad-mcp:ci-check .
+        run: docker build -f Containerfile -t freecad-mcp:ci-check .
       - name: Smoke-test the built image
         run: docker run --rm freecad-mcp:ci-check --help
