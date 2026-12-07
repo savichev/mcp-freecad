@@ -258,3 +258,175 @@ def export_page(page: Any, fmt: str, path: str | None, doc: Any = None) -> dict[
         "page_name": page.Name,
         "mutation_outcome": "completed",
     }
+
+
+#: Dimension types a ``DrawViewDimension`` accepts (its ``Type`` enum).
+_DIMENSION_TYPES = {
+    "Distance", "DistanceX", "DistanceY", "DistanceZ",
+    "Radius", "Diameter", "Angle",
+}
+
+#: How many view references each dimension type measures.
+_DIMENSION_REFERENCE_COUNT = {
+    "Distance": 2, "DistanceX": 2, "DistanceY": 2, "DistanceZ": 2,
+    "Radius": 1, "Diameter": 1, "Angle": 2,
+}
+
+
+def _resolve_page_and_view(doc: "FreeCAD.Document", page_name: str, view_name: str):
+    page = doc.getObject(page_name)
+    if page is None:
+        raise ValueError(f"Page '{page_name}' not found in document '{doc.Name}'.")
+    if getattr(page, "TypeId", "") != "TechDraw::DrawPage":
+        raise ValueError(f"Object '{page_name}' is a {page.TypeId}, not a TechDraw::DrawPage")
+    view = doc.getObject(view_name)
+    if view is None:
+        raise ValueError(f"View '{view_name}' not found in document '{doc.Name}'.")
+    if getattr(view, "TypeId", "") != "TechDraw::DrawViewPart":
+        raise ValueError(f"Object '{view_name}' is a {view.TypeId}, not a TechDraw::DrawViewPart")
+    return page, view
+
+
+def add_dimension(
+    doc: "FreeCAD.Document",
+    page_name: str,
+    view_name: str,
+    dim_type: str,
+    references: list[Any],
+    format_spec: str | None = None,
+    arbitrary: bool | None = None,
+    x: float | None = None,
+    y: float | None = None,
+) -> dict[str, Any]:
+    """Add a dimension to a drawing view and report the created object.
+
+    ``references`` are sub-element names on the view (``"Vertex0"``,
+    ``"Edge2"``); the count must match what ``dim_type`` measures. The computed
+    value is rendered on the page and in DXF/SVG/PDF export but is not read
+    back here (headless exposes no reliable getter).
+    """
+    from rpc_server.transaction import run_transaction
+
+    page, view = _resolve_page_and_view(doc, page_name, view_name)
+    if dim_type not in _DIMENSION_TYPES:
+        raise ValueError(
+            f"Unsupported dim_type '{dim_type}'; use one of: "
+            f"{', '.join(sorted(_DIMENSION_TYPES))}."
+        )
+    if not isinstance(references, list) or not references:
+        raise ValueError("references must be a non-empty list of view sub-element names")
+    for ref in references:
+        if not isinstance(ref, str) or not ref:
+            raise ValueError(f"references entries must be non-empty strings, got {ref!r}")
+    expected = _DIMENSION_REFERENCE_COUNT[dim_type]
+    if len(references) != expected:
+        raise ValueError(
+            f"dim_type '{dim_type}' measures {expected} reference(s) but got {len(references)}"
+        )
+    refs = list(references)
+
+    def build() -> dict[str, Any]:
+        dim = doc.addObject("TechDraw::DrawViewDimension", f"{view.Name}_Dim")
+        dim.Type = dim_type
+        dim.References2D = [(view, ref) for ref in refs]
+        if format_spec is not None:
+            dim.FormatSpec = str(format_spec)
+        if arbitrary is not None:
+            dim.Arbitrary = bool(arbitrary)
+        if x is not None:
+            dim.X = float(x)
+        if y is not None:
+            dim.Y = float(y)
+        page.addView(dim)
+        return {
+            "success": True,
+            "dimension_name": dim.Name,
+            "type": dim_type,
+            "references": refs,
+            "page_name": page.Name,
+            "view_name": view.Name,
+            "mutation_outcome": "completed",
+        }
+
+    result = run_transaction(doc, f"Add drawing dimension {dim_type}", build)
+    FreeCAD.Console.PrintMessage(
+        f"Drawing dimension '{result['dimension_name']}' added to '{view.Name}' via RPC.\n"
+    )
+    return result
+
+
+def _annotation_lines(text: Any) -> list[str]:
+    """Normalise annotation text to a list of single lines.
+
+    DXF export keeps only the first line of a multi-line annotation, so the
+    caller's text is split into one line per annotation instead.
+    """
+    if isinstance(text, str):
+        raw = text.split("\n")
+    elif isinstance(text, list):
+        raw = []
+        for item in text:
+            if not isinstance(item, str):
+                raise ValueError(f"annotation text lines must be strings, got {item!r}")
+            raw.extend(item.split("\n"))
+    else:
+        raise ValueError(f"annotation text must be a string or a list of strings, got {text!r}")
+    lines = [line for line in (part.strip() for part in raw) if line]
+    if not lines:
+        raise ValueError("annotation text must contain at least one non-empty line")
+    return lines
+
+
+def add_annotation(
+    doc: "FreeCAD.Document",
+    page_name: str,
+    text: Any,
+    x: float | None = None,
+    y: float | None = None,
+    text_size: float | None = None,
+) -> dict[str, Any]:
+    """Add note/label annotations to a drawing page and report their names.
+
+    Multi-line text becomes one ``DrawViewAnnotation`` per line (DXF drops all
+    but the first line of a multi-line annotation). When ``y`` is given for a
+    multi-line note, lines stack downwards by 1.5x the text size.
+    """
+    from rpc_server.transaction import run_transaction
+
+    page = doc.getObject(page_name)
+    if page is None:
+        raise ValueError(f"Page '{page_name}' not found in document '{doc.Name}'.")
+    if getattr(page, "TypeId", "") != "TechDraw::DrawPage":
+        raise ValueError(f"Object '{page_name}' is a {page.TypeId}, not a TechDraw::DrawPage")
+    lines = _annotation_lines(text)
+    size = float(text_size) if text_size is not None else 5.0
+    if size <= 0:
+        raise ValueError(f"text_size must be positive, got {text_size!r}")
+    spacing = size * 1.5
+
+    def build() -> dict[str, Any]:
+        names: list[str] = []
+        for index, line in enumerate(lines):
+            ann = doc.addObject("TechDraw::DrawViewAnnotation", f"{page.Name}_Note")
+            ann.Text = [line]
+            ann.TextSize = size
+            if x is not None:
+                ann.X = float(x)
+            if y is not None:
+                ann.Y = float(y) - index * spacing
+            page.addView(ann)
+            names.append(ann.Name)
+        return {
+            "success": True,
+            "annotation_names": names,
+            "lines": lines,
+            "page_name": page.Name,
+            "mutation_outcome": "completed",
+        }
+
+    result = run_transaction(doc, f"Add drawing annotation ({len(lines)} line(s))", build)
+    FreeCAD.Console.PrintMessage(
+        f"Added {len(result['annotation_names'])} drawing annotation(s) to "
+        f"'{page.Name}' via RPC.\n"
+    )
+    return result

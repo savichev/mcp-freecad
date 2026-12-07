@@ -148,3 +148,23 @@ def test_native_search_and_arrays() -> None:
     reply = _run_addon_scenario("search_array_scenario.py", 60)
     assert reply["success"], reply
     assert "NATIVE_SEARCH_ARRAY_OK" in reply["output"], reply
+
+
+def test_native_sketches() -> None:
+    reply = _run_addon_scenario("sketches_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_SKETCHES_OK" in reply["output"], reply
+
+
+def test_native_drawing_dimensions_and_annotations() -> None:
+    reply = _run_addon_scenario("dimensions_scenario.py", 60)
+    assert reply["success"], reply
+    if "NATIVE_DXF_TEMPLATES_MISSING" in reply["output"]:
+        pytest.skip("TechDraw templates are not installed")
+    assert "NATIVE_DIMENSIONS_OK" in reply["output"], reply
+
+
+def test_native_assemblies() -> None:
+    reply = _run_addon_scenario("assemblies_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_ASSEMBLIES_OK" in reply["output"], reply

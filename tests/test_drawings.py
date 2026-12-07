@@ -280,3 +280,90 @@ def test_export_page_rejects_unknown_format(monkeypatch, template_tree) -> None:
     drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
     with pytest.raises(ValueError, match="Unsupported format"):
         drawings.export_page(types.SimpleNamespace(Name="Page"), "pdf-x", None, None)
+
+
+# ---- protocol 9: dimensions and annotations ----
+
+def stub_transaction(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Resolve ``from rpc_server.transaction import run_transaction`` inside the
+    addon functions; unit tests only exercise validation, never the build body."""
+    package = types.ModuleType("rpc_server")
+    package.__path__ = []  # mark as a package so the submodule import resolves
+    transaction = types.ModuleType("rpc_server.transaction")
+    transaction.run_transaction = lambda doc, label, build: build()
+    monkeypatch.setitem(sys.modules, "rpc_server", package)
+    monkeypatch.setitem(sys.modules, "rpc_server.transaction", transaction)
+
+
+def make_drawing_doc() -> types.SimpleNamespace:
+    page = types.SimpleNamespace(Name="Page", TypeId="TechDraw::DrawPage")
+    view = types.SimpleNamespace(Name="View", TypeId="TechDraw::DrawViewPart")
+    objects = {"Page": page, "View": view}
+    return types.SimpleNamespace(
+        Name="Doc", Objects=[page, view], getObject=lambda name: objects.get(name),
+    )
+
+
+def test_annotation_lines_splits_and_strips(monkeypatch, template_tree) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    assert drawings._annotation_lines("hello") == ["hello"]
+    assert drawings._annotation_lines("a\nb\nc") == ["a", "b", "c"]
+    assert drawings._annotation_lines(["a", "b"]) == ["a", "b"]
+    assert drawings._annotation_lines(["a\nb", "c"]) == ["a", "b", "c"]
+    assert drawings._annotation_lines("  a  \n\n b ") == ["a", "b"]
+
+
+@pytest.mark.parametrize("bad", ["", "  \n ", [], [1, 2], 42, None])
+def test_annotation_lines_rejects_empty_or_bad(monkeypatch, template_tree, bad) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    with pytest.raises(ValueError):
+        drawings._annotation_lines(bad)
+
+
+def test_add_dimension_rejects_unknown_type(monkeypatch, template_tree) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    stub_transaction(monkeypatch)
+    with pytest.raises(ValueError, match="Unsupported dim_type"):
+        drawings.add_dimension(make_drawing_doc(), "Page", "View", "Length",
+                               ["Vertex0", "Vertex1"])
+
+
+def test_add_dimension_rejects_wrong_reference_count(monkeypatch, template_tree) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    stub_transaction(monkeypatch)
+    doc = make_drawing_doc()
+    with pytest.raises(ValueError, match="measures 1 reference"):
+        drawings.add_dimension(doc, "Page", "View", "Radius", ["Vertex0", "Vertex1"])
+    with pytest.raises(ValueError, match="measures 2 reference"):
+        drawings.add_dimension(doc, "Page", "View", "Distance", ["Vertex0"])
+
+
+@pytest.mark.parametrize("refs", [[], "Vertex0", ["Vertex0", ""]])
+def test_add_dimension_rejects_bad_references(monkeypatch, template_tree, refs) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    stub_transaction(monkeypatch)
+    with pytest.raises(ValueError):
+        drawings.add_dimension(make_drawing_doc(), "Page", "View", "Distance", refs)
+
+
+def test_add_dimension_rejects_missing_or_wrong_objects(monkeypatch, template_tree) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    stub_transaction(monkeypatch)
+    doc = make_drawing_doc()
+    with pytest.raises(ValueError, match="Page 'Nope' not found"):
+        drawings.add_dimension(doc, "Nope", "View", "Distance", ["Vertex0", "Vertex1"])
+    # "Page" is a DrawPage, not a DrawViewPart.
+    with pytest.raises(ValueError, match="not a TechDraw::DrawViewPart"):
+        drawings.add_dimension(doc, "Page", "Page", "Distance", ["Vertex0", "Vertex1"])
+
+
+def test_add_annotation_rejects_bad_text_and_size(monkeypatch, template_tree) -> None:
+    drawings = load_drawings(monkeypatch, make_freecad_module(str(template_tree)))
+    stub_transaction(monkeypatch)
+    doc = make_drawing_doc()
+    with pytest.raises(ValueError, match="at least one non-empty"):
+        drawings.add_annotation(doc, "Page", "")
+    with pytest.raises(ValueError, match="positive"):
+        drawings.add_annotation(doc, "Page", "note", text_size=0)
+    with pytest.raises(ValueError, match="not a TechDraw::DrawPage"):
+        drawings.add_annotation(doc, "View", "note")  # "View" is not a page

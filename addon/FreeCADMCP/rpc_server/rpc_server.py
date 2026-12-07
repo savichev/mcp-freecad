@@ -43,6 +43,8 @@ from rpc_server.view_manager import get_displayed_3d_view, save_active_screensho
 from rpc_server.drawings import (
     create_page as _create_drawing_page,
     export_page as _export_drawing_page,
+    add_dimension as _add_drawing_dimension,
+    add_annotation as _add_drawing_annotation,
 )
 from rpc_server.file_transfer import (
     export_from as _export_objects_from,
@@ -56,6 +58,12 @@ from rpc_server.sheets import read_sheet as _read_sheet, write_cells as _write_c
 from rpc_server.search import filter_objects as _filter_objects
 from rpc_server.arrays import create_array as _create_draft_array
 from rpc_server.appearance import apply_appearance as _apply_appearance
+from rpc_server.sketches import create_sketch as _create_sketch
+from rpc_server.assemblies import (
+    create_assembly as _create_assembly,
+    create_link as _create_link,
+    set_placement as _set_placement,
+)
 
 rpc_server_thread = None
 rpc_server_instance = None
@@ -923,6 +931,99 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def add_drawing_dimension(
+        self, doc_name: str, page_name: str, view_name: str, dim_type: str,
+        references: list[Any], format_spec: str | None = None,
+        arbitrary: bool | None = None, x: float | None = None, y: float | None = None,
+    ) -> dict[str, Any]:
+        """Add a dimension to a TechDraw view."""
+        self._require_method("add_drawing_dimension")
+        res = self._dispatch_gui(
+            lambda: self._add_drawing_dimension_gui(
+                doc_name, page_name, view_name, dim_type, references,
+                format_spec, arbitrary, x, y,
+            ),
+            operation_name="add_drawing_dimension",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def add_drawing_annotation(
+        self, doc_name: str, page_name: str, text: Any,
+        x: float | None = None, y: float | None = None, text_size: float | None = None,
+    ) -> dict[str, Any]:
+        """Add note/label annotations to a TechDraw page."""
+        self._require_method("add_drawing_annotation")
+        res = self._dispatch_gui(
+            lambda: self._add_drawing_annotation_gui(
+                doc_name, page_name, text, x, y, text_size,
+            ),
+            operation_name="add_drawing_annotation",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def create_sketch(
+        self, doc_name: str, name: str, geometry: list[Any],
+        constraints: list[Any] | None = None, attachment: Any = None,
+    ) -> dict[str, Any]:
+        """Create a Sketcher sketch with geometry and constraints."""
+        self._require_method("create_sketch")
+        res = self._dispatch_gui(
+            lambda: self._create_sketch_gui(
+                doc_name, name, geometry, constraints, attachment,
+            ),
+            operation_name="create_sketch",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def create_assembly(
+        self, doc_name: str, name: str, members: list[Any] | None = None,
+    ) -> dict[str, Any]:
+        """Create an App::Part assembly container."""
+        self._require_method("create_assembly")
+        res = self._dispatch_gui(
+            lambda: self._create_assembly_gui(doc_name, name, members),
+            operation_name="create_assembly",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def create_link(
+        self, doc_name: str, name: str, linked_object: str,
+        position: Any = None, rotation: Any = None, scale: float | None = None,
+    ) -> dict[str, Any]:
+        """Create an App::Link placed copy of an object."""
+        self._require_method("create_link")
+        res = self._dispatch_gui(
+            lambda: self._create_link_gui(
+                doc_name, name, linked_object, position, rotation, scale,
+            ),
+            operation_name="create_link",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def set_placement(
+        self, doc_name: str, obj_name: str,
+        position: Any = None, rotation: Any = None,
+    ) -> dict[str, Any]:
+        """Set an object's Placement (position and/or rotation)."""
+        self._require_method("set_placement")
+        res = self._dispatch_gui(
+            lambda: self._set_placement_gui(doc_name, obj_name, position, rotation),
+            operation_name="set_placement",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def _save_document_gui(self, doc_name: str) -> dict[str, Any]:
         try:
             doc = FreeCAD.getDocument(doc_name)
@@ -1173,6 +1274,73 @@ class FreeCADRPC:
         FreeCAD.Console.PrintMessage(f"Updated appearance of '{obj.Name}' via RPC.\n")
         return {"success": True, "object": obj.Name, "changed": changed,
                 "mutation_outcome": "completed"}
+
+    def _add_drawing_dimension_gui(
+        self, doc_name: str, page_name: str, view_name: str, dim_type: str,
+        references: list[Any], format_spec: Any, arbitrary: Any, x: Any, y: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _add_drawing_dimension(
+            doc, page_name, view_name, dim_type, references,
+            format_spec, arbitrary, x, y,
+        )
+
+    def _add_drawing_annotation_gui(
+        self, doc_name: str, page_name: str, text: Any,
+        x: Any, y: Any, text_size: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _add_drawing_annotation(doc, page_name, text, x, y, text_size)
+
+    def _create_sketch_gui(
+        self, doc_name: str, name: str, geometry: list[Any],
+        constraints: Any, attachment: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_sketch(doc, name, geometry, constraints, attachment)
+
+    def _create_assembly_gui(
+        self, doc_name: str, name: str, members: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_assembly(doc, name, members)
+
+    def _create_link_gui(
+        self, doc_name: str, name: str, linked_object: str,
+        position: Any, rotation: Any, scale: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_link(doc, name, linked_object, position, rotation, scale)
+
+    def _set_placement_gui(
+        self, doc_name: str, obj_name: str, position: Any, rotation: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _set_placement(doc, obj_name, position, rotation)
 
     def _insert_part_from_library(self, relative_path):
         try:

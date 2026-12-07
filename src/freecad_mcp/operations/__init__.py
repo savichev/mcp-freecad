@@ -1,9 +1,14 @@
 from .core import (
+    add_drawing_annotation_operation,
+    add_drawing_dimension_operation,
     close_document_operation,
     create_array_operation,
+    create_assembly_operation,
     create_drawing_page_operation,
     create_document_operation,
+    create_link_operation,
     create_object_operation,
+    create_sketch_operation,
     delete_object_operation,
     edit_object_operation,
     execute_code_async_operation,
@@ -30,15 +35,21 @@ from .core import (
     save_document_operation,
     set_appearance_operation,
     set_expression_operation,
+    set_placement_operation,
     set_spreadsheet_operation,
 )
 
 __all__ = [
+    "add_drawing_annotation_operation",
+    "add_drawing_dimension_operation",
     "close_document_operation",
     "create_array_operation",
+    "create_assembly_operation",
     "create_drawing_page_operation",
     "create_document_operation",
+    "create_link_operation",
     "create_object_operation",
+    "create_sketch_operation",
     "delete_object_operation",
     "edit_object_operation",
     "execute_code_async_operation",
@@ -65,5 +76,6 @@ __all__ = [
     "save_document_operation",
     "set_appearance_operation",
     "set_expression_operation",
+    "set_placement_operation",
     "set_spreadsheet_operation",
 ]

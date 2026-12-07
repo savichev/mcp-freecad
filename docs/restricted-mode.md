@@ -9,7 +9,7 @@ operations. It is enforced by the FreeCAD addon as well as the MCP server.
 ## Enable on both sides
 
 Update both the MCP server and `addon/FreeCADMCP` to a version supporting RPC
-protocol 7. Stop the RPC listener before changing its configuration.
+protocol 9. Stop the RPC listener before changing its configuration.
 
 In FreeCAD's user application data directory (shown by
 `FreeCAD.getUserAppDataDir()` in its Python console), edit
@@ -57,10 +57,11 @@ tool even when the addon is restricted.
 | Read objects and views | Only documents in scope; screenshots require the displayed document to be in scope |
 | Mass properties | Read-only measurements of in-scope documents |
 | Save/close documents | `save_document` and `close_document` for in-scope documents only |
+| Placement | `set_placement` moves/rotates in-scope objects, keeping unspecified parts |
 | RPC/task status | Health plus late mutation results belonging to this listener |
 | Python, including async and headless | Disabled and hidden from MCP discovery |
 | FEM, parts library, reload | Disabled and hidden from MCP discovery |
-| Drawings, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
+| Drawings, dimensions/annotations, sketches, assemblies, links, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
 
 Dimensions and angles must be finite numbers with absolute value at most
 1,000,000; dimensions cannot be negative. Unit-expression strings, arbitrary

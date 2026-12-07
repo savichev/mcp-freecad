@@ -15,7 +15,9 @@ from typing import Any
 # Protocol 7 adds drawing pages/export, mass properties, file import/export,
 # document save/close and spreadsheet/expression methods.
 # Protocol 8 adds object search, Draft arrays and appearance control.
-PROTOCOL_VERSION = 8
+# Protocol 9 adds TechDraw dimensions/annotations, Sketcher sketches and
+# assembly (App::Part / App::Link / placement) methods.
+PROTOCOL_VERSION = 9
 
 try:
     __version__ = version("freecad-mcp")

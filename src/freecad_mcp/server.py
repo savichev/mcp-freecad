@@ -28,11 +28,16 @@ from .http_transport import (
     validate_listen_config,
 )
 from .operations import (
+    add_drawing_annotation_operation,
+    add_drawing_dimension_operation,
     close_document_operation,
     create_array_operation,
+    create_assembly_operation,
     create_drawing_page_operation,
     create_document_operation,
+    create_link_operation,
     create_object_operation,
+    create_sketch_operation,
     delete_object_operation,
     edit_object_operation,
     execute_code_async_operation,
@@ -59,6 +64,7 @@ from .operations import (
     save_document_operation,
     set_appearance_operation,
     set_expression_operation,
+    set_placement_operation,
     set_spreadsheet_operation,
 )
 from .prompt_text import ASSET_CREATION_STRATEGY
@@ -88,6 +94,13 @@ RESTRICTED_TOOLS = frozenset({
     "import_file", "export_objects", "save_document_as",
     "create_drawing_page", "export_drawing",
     "get_spreadsheet", "set_spreadsheet", "set_expression",
+    # Draft arrays (protocol 8) create Part::FeaturePython objects, mirroring
+    # the addon-side BLOCKED_METHODS entry so discovery hides them too.
+    "create_array",
+    # Protocol 9: drawing dimensions/annotations, Sketcher sketches and assembly
+    # containers/links introduce non-primitive or advanced parametric objects.
+    "add_drawing_dimension", "add_drawing_annotation",
+    "create_sketch", "create_assembly", "create_link",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -1371,6 +1384,267 @@ def set_appearance(
         transparency,
         line_color,
         line_width,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def add_drawing_dimension(
+    ctx: Context,
+    doc_name: str,
+    page_name: str,
+    view_name: str,
+    dim_type: Literal["Distance", "DistanceX", "DistanceY", "DistanceZ",
+                      "Radius", "Diameter", "Angle"],
+    references: list[str],
+    format_spec: str | None = None,
+    arbitrary: bool | None = None,
+    x: float | None = None,
+    y: float | None = None,
+) -> list[TextContent]:
+    """Add a dimension to a TechDraw drawing view.
+
+    The dimension measures view sub-elements you name in ``references`` (for
+    example ``["Vertex0", "Vertex2"]`` for a distance, or ``["Edge0"]`` for a
+    radius). The number of references must match what ``dim_type`` measures:
+    Distance/DistanceX/DistanceY/DistanceZ and Angle take two, Radius and
+    Diameter take one. The measured value is rendered on the page and in
+    DXF/SVG/PDF export; it is not returned here.
+
+    Args:
+        doc_name: The document containing the page.
+        page_name: The TechDraw::DrawPage to annotate.
+        view_name: The TechDraw::DrawViewPart the dimension measures.
+        dim_type: One of Distance, DistanceX, DistanceY, DistanceZ, Radius,
+            Diameter, Angle.
+        references: View sub-element names, e.g. ["Vertex0", "Vertex2"].
+        format_spec: Optional dimension text format, e.g. "%.1f mm".
+        arbitrary: When True, display ``format_spec`` literally instead of the
+            measured value.
+        x, y: Optional position of the dimension text on the page (mm).
+
+    Returns:
+        A message naming the created dimension, or the error.
+    """
+    return add_drawing_dimension_operation(
+        get_freecad_connection(),
+        doc_name, page_name, view_name, dim_type, references,
+        format_spec, arbitrary, x, y,
+    )
+
+
+@tool
+def add_drawing_annotation(
+    ctx: Context,
+    doc_name: str,
+    page_name: str,
+    text: str | list[str],
+    x: float | None = None,
+    y: float | None = None,
+    text_size: float | None = None,
+) -> list[TextContent]:
+    """Add note/label annotations to a TechDraw drawing page.
+
+    ``text`` may be a single string or a list of lines. Multi-line text becomes
+    one annotation per line, because DXF export keeps only the first line of a
+    multi-line annotation. When ``y`` is given for multiple lines they stack
+    downwards.
+
+    Args:
+        doc_name: The document containing the page.
+        page_name: The TechDraw::DrawPage to annotate.
+        text: Annotation text — a string or a list of lines.
+        x, y: Optional position of the annotation on the page (mm).
+        text_size: Optional text height in mm (default 5).
+
+    Returns:
+        A message naming the created annotations, or the error.
+    """
+    return add_drawing_annotation_operation(
+        get_freecad_connection(),
+        doc_name, page_name, text, x, y, text_size,
+    )
+
+
+@tool
+def create_sketch(
+    ctx: Context,
+    doc_name: str,
+    name: str,
+    geometry: list[dict[str, Any]],
+    constraints: list[dict[str, Any]] | None = None,
+    attachment: dict[str, Any] | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Create a 2D Sketcher sketch from a declarative geometry/constraint spec.
+
+    Each ``geometry`` entry is an object with a ``type``:
+    - ``{"type": "line", "start": [x, y], "end": [x, y]}``
+    - ``{"type": "circle", "center": [x, y], "radius": r}``
+    - ``{"type": "arc", "center": [x, y], "radius": r, "start_angle": a0,
+      "end_angle": a1}`` (angles in degrees, counter-clockwise).
+
+    Each ``constraints`` entry binds geometries by index (``geo``/``geo1``/
+    ``geo2``, where -1 is the sketch origin) and point position
+    (``pos``/``pos1``/``pos2``: 1 start, 2 end, 3 centre):
+    - ``coincident`` {geo1, pos1, geo2, pos2}
+    - ``horizontal`` / ``vertical`` {geo}
+    - ``parallel`` / ``perpendicular`` / ``equal`` {geo1, geo2}
+    - ``tangent`` {geo1, geo2} or with {pos1, pos2}
+    - ``distance`` / ``distanceX`` / ``distanceY``: {geo, pos1, pos2, value}
+      for two points on one geometry, or {geo1, pos1, geo2, pos2, value} for
+      points on two geometries
+    - ``radius`` / ``diameter`` {geo, value}
+
+    The reply reports the solver status, degrees of freedom and whether the
+    sketch is fully constrained. ``attachment`` (optional) maps the sketch onto
+    a plane or face: {"object": name, "subelement": "Face1" or "", "map_mode":
+    "FlatFace"}.
+
+    Args:
+        doc_name: The document to create the sketch in.
+        name: Requested sketch name (FreeCAD may sanitise it).
+        geometry: Non-empty list of geometry entries (see above).
+        constraints: Optional list of constraint entries.
+        attachment: Optional attachment spec.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the sketch name, counts, DoF and constrained state,
+        plus a screenshot.
+    """
+    return create_sketch_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        name,
+        geometry,
+        constraints,
+        attachment,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def create_assembly(
+    ctx: Context,
+    doc_name: str,
+    name: str,
+    members: list[str] | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Create an App::Part assembly container, optionally grouping objects.
+
+    ``members`` names existing objects in the document to move into the
+    assembly. Members are resolved before anything is created, so a bad name
+    fails without leaving an empty assembly.
+
+    Args:
+        doc_name: The document to create the assembly in.
+        name: Requested assembly name.
+        members: Optional list of existing object names to group.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the assembly name and member count, plus a screenshot.
+    """
+    return create_assembly_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        name,
+        members,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def create_link(
+    ctx: Context,
+    doc_name: str,
+    name: str,
+    linked_object: str,
+    position: list[float] | None = None,
+    rotation: dict[str, Any] | None = None,
+    scale: float | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Create an App::Link placed copy of an existing object.
+
+    The link tracks its source, so editing the source updates the link.
+    ``position`` is [x, y, z]; ``rotation`` is {"axis": [x, y, z], "angle":
+    <degrees>}; ``scale`` is a uniform positive factor.
+
+    Args:
+        doc_name: The document to create the link in.
+        name: Requested link name.
+        linked_object: Name of the existing object to link.
+        position: Optional [x, y, z] placement.
+        rotation: Optional {"axis": [x, y, z], "angle": degrees}.
+        scale: Optional uniform positive scale factor.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message naming the link and its source, plus a screenshot.
+    """
+    return create_link_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        name,
+        linked_object,
+        position,
+        rotation,
+        scale,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def set_placement(
+    ctx: Context,
+    doc_name: str,
+    obj_name: str,
+    position: list[float] | None = None,
+    rotation: dict[str, Any] | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Set an object's Placement (position and/or rotation).
+
+    At least one of ``position`` ([x, y, z]) or ``rotation`` ({"axis": [x, y,
+    z], "angle": <degrees>}) must be given; unspecified parts keep their
+    current value, so this can move or turn an object without resetting the
+    other. The reply reports the resulting placement.
+
+    Args:
+        doc_name: The document containing the object.
+        obj_name: The object to reposition.
+        position: Optional [x, y, z] target position.
+        rotation: Optional {"axis": [x, y, z], "angle": degrees} rotation.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the new placement, plus a screenshot.
+    """
+    return set_placement_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        obj_name,
+        position,
+        rotation,
         include_screenshot,
         view_name,
     )

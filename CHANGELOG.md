@@ -9,6 +9,21 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [Unreleased]
+
+### Added
+
+- `add_drawing_dimension`: add a distance/radius/diameter/angle dimension to a TechDraw view.
+- `add_drawing_annotation`: add note/label annotations to a TechDraw page; multi-line text splits into one annotation per line so DXF export keeps it.
+- `create_sketch`: build a 2D Sketcher sketch (lines, circles, arcs) with geometric and dimensional constraints from a declarative spec, reporting solver status, DoF and constrained state.
+- `create_assembly`: create an App::Part assembly container, optionally grouping existing objects.
+- `create_link`: create a placed App::Link copy of an object.
+- `set_placement`: set an object's placement (position and/or rotation), keeping unspecified parts.
+
+### Changed
+
+- RPC protocol version bumped to 9.
+
 ## [0.3.0] - 2026-12-07
 
 ### Added
