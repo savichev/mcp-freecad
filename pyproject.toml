@@ -1,7 +1,7 @@
 [project]
 name = "freecad-mcp"
 dynamic = ["version"]
-description = "MCP server for FreeCAD: create and edit models, run Python scripts, inspect documents and run FEM analyses from Claude and other MCP clients"
+description = "MCP server for FreeCAD — create and edit models, TechDraw drawings, measurements, object search, Draft arrays, file import/export, FEM and parametric spreadsheets from AI assistants"
 keywords = ["freecad", "mcp", "model-context-protocol", "cad", "3d-modeling", "fem", "claude"]
 readme = "README.md"
 authors = [

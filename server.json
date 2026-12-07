@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
   "name": "io.github.savichev/mcp-freecad",
   "title": "FreeCAD MCP",
-  "description": "Control FreeCAD from MCP clients: create and edit models, run Python and FEM analyses.",
+  "description": "MCP server for FreeCAD — create and edit models, TechDraw drawings, measurements, object search, Draft arrays, file import/export, FEM and parametric spreadsheets from AI assistants",
   "repository": {
     "url": "https://github.com/savichev/mcp-freecad",
     "source": "github"
