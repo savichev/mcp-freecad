@@ -1,21 +1,16 @@
 # FreeCAD MCP
 
-<!-- mcp-name: io.github.neka-nat/freecad-mcp -->
-
-<p align="left">
- <a href="https://www.star-history.com/neka-nat/freecad-mcp">
-  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/badge?repo=neka-nat/freecad-mcp&type=trending&theme=dark" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/badge?repo=neka-nat/freecad-mcp&type=trending" />
-   <img alt="GitHub Trending Repository of the Day" src="https://api.star-history.com/badge?repo=neka-nat/freecad-mcp&type=trending" />
-  </picture>
- </a>
-</p>
-
-[![MseeP.ai Security Assessment Badge](https://mseep.net/pr/neka-nat-freecad-mcp-badge.png)](https://mseep.ai/app/neka-nat-freecad-mcp)
+**English** · [Русский](README.ru.md)
 
 Control FreeCAD from Claude Desktop and other MCP clients. Create and edit models,
-run Python scripts, inspect documents, and run FEM analyses.
+run Python scripts, inspect documents, run FEM analyses, build TechDraw drawings,
+measure shapes, exchange CAD files and drive parametric designs through
+spreadsheets and expressions.
+
+This project is based on [neka-nat/freecad-mcp](https://github.com/neka-nat/freecad-mcp)
+(MIT) and extends it with protocol 7: drawing pages and DXF/SVG/PDF export,
+mass properties with interference checks, file import/export, document
+save/close, spreadsheet read/write and expression binding.
 
 ## Demo
 
@@ -35,8 +30,8 @@ launched by your client.
 ### 1. Install and start the FreeCAD addon
 
 ```bash
-git clone https://github.com/neka-nat/freecad-mcp.git
-cd freecad-mcp
+git clone <this repository>
+cd mcp-freecad
 ```
 
 Copy `addon/FreeCADMCP` into your [FreeCAD addon directory](docs/installation.md#addon-directory),
@@ -73,14 +68,11 @@ default.
 | [Configuration](docs/configuration.md) | Auto-start, text feedback, remote connections, HTTP transport |
 | [Restricted mode](docs/restricted-mode.md) | Opt-in typed CAD operations, document scope, and disabled Python tools |
 | [Docker](docs/docker.md) | Running the MCP server in a container, client setup, networking |
-| [Tools](docs/tools.md) | Available tools, screenshots, FEM analysis |
+| [Tools](docs/tools.md) | Available tools, screenshots, FEM analysis, drawings, measurements, files, spreadsheets |
 | [Code execution](docs/execution.md) | GUI execution, background jobs, headless scripts, timeout troubleshooting |
 | [Demos and examples](docs/examples.md) | Design demos, FEM example, ADK and LangChain integrations |
+| [Руководство на русском](README.ru.md) | Полная пользовательская документация на русском языке |
 
-## Contributors
+## License
 
-<a href="https://github.com/neka-nat/freecad-mcp/graphs/contributors">
-  <img src="https://contrib.rocks/image?repo=neka-nat/freecad-mcp" />
-</a>
-
-Made with [contrib.rocks](https://contrib.rocks).
+MIT — see [LICENSE](LICENSE). Based on [neka-nat/freecad-mcp](https://github.com/neka-nat/freecad-mcp).

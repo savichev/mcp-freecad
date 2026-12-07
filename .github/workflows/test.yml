@@ -73,3 +73,13 @@ jobs:
           "FREECAD_USER_HOME=$env:RUNNER_TEMP/freecad-profile" >> $env:GITHUB_ENV
       - name: Check Windows paths, stdin and native FEM
         run: uv run --locked pytest -q tests/test_headless.py tests/test_headless_native.py tests/test_fem_properties.py tests/test_execute_rollback_native.py
+
+  # Build-only check so a broken Containerfile fails here instead of at release time.
+  container-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the MCP server image
+        run: docker build -t freecad-mcp:ci-check .
+      - name: Smoke-test the built image
+        run: docker run --rm freecad-mcp:ci-check --help

@@ -1,7 +1,9 @@
 # Repository Guidelines
 
 ## Project Structure & Module Organization
-`src/freecad_mcp/` contains the packaged MCP server and CLI entrypoint exposed as `freecad-mcp`. `addon/FreeCADMCP/` is the FreeCAD addon loaded inside FreeCAD, with XML-RPC and toolbar logic under `rpc_server/`. `examples/` holds integration samples for ADK and LangChain. `assets/` stores README media; `uv build` output lands in gitignored `dist/` rather than core source.
+`src/freecad_mcp/` contains the packaged MCP server and CLI entrypoint exposed as `freecad-mcp`. `addon/FreeCADMCP/` is the FreeCAD addon loaded inside FreeCAD, with XML-RPC and toolbar logic under `rpc_server/`; feature logic lives in focused modules there (`drawings`, `measurements`, `file_transfer`, `sheets`, `object_factory`, `fem_executor`) and `rpc_server.py` wires them to GUI dispatch. `examples/` holds integration samples for ADK and LangChain. `assets/` stores README media; `uv build` output lands in gitignored `dist/` rather than core source.
+
+The RPC contract version is doubled: `PROTOCOL_VERSION` in `src/freecad_mcp/version.py` and in `addon/FreeCADMCP/rpc_server/version.py` must stay equal. Bump both when a method or parameter is added, removed, or reshaped. New RPC methods also need a place in `access_policy.py` (`BLOCKED_METHODS` vs `SCOPED_METHODS`) and, when they touch the filesystem or run code, in `RESTRICTED_TOOLS` in `src/freecad_mcp/server.py`.
 
 ## Build, Test, and Development Commands
 `uv sync` installs the pinned Python environment from `uv.lock`. `uv run freecad-mcp --help` verifies the CLI entrypoint; use `uv run freecad-mcp --host localhost --only-text-feedback` for a local MCP run against an existing FreeCAD RPC server. `uv run python -m compileall src addon` is the current fast validation pass for syntax issues. `uv build` creates the wheel and source distribution in `dist/`.
