@@ -29,7 +29,7 @@
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp", "--only-text-feedback"]
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp", "--only-text-feedback"]
     }
   }
 }
@@ -104,7 +104,7 @@ FreeCAD:
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp", "--host", "192.168.1.100"]
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp", "--host", "192.168.1.100"]
     }
   }
 }
@@ -134,7 +134,7 @@ RPC-сервер. С этого момента он отвечает тольк�
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp", "--host", "192.168.1.100"],
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp", "--host", "192.168.1.100"],
       "env": { "FREECAD_MCP_TOKEN": "<токен, заданный в FreeCAD>" }
     }
   }

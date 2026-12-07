@@ -50,11 +50,15 @@ Add the following entry to `claude_desktop_config.json`:
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp"]
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp"]
     }
   }
 }
 ```
+
+The `--from git+...` form installs the server from this repository. The
+`freecad-mcp` name on PyPI is the upstream package, not this fork, so plain
+`uvx freecad-mcp` would install the wrong code.
 
 Restart Claude Desktop to load the configuration, keep FreeCAD open with its RPC
 server running, and ask Claude to create a model. Connections use `localhost` by
