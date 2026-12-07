@@ -2,6 +2,7 @@ __pycache__/
 .venv/
 .pytest_cache/
 results/
+.probe/
 
 # Python
 *.py[cod]
