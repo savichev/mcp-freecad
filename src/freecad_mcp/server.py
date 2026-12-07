@@ -55,6 +55,7 @@ from .operations import (
     execute_code_operation,
     export_drawing_operation,
     export_objects_operation,
+    fem_mesh_operation,
     fillet_operation,
     find_objects_operation,
     get_object_operation,
@@ -166,6 +167,9 @@ RESTRICTED_TOOLS = frozenset({
     # modelling; distance/angle measurement stays scoped (read-only).
     "create_body", "create_pad", "create_pocket", "create_revolution",
     "create_pattern",
+    # Protocol 13: FEM mesh generation shells out to the external Gmsh
+    # binary, blocked like the rest of the FEM family.
+    "fem_mesh",
     # Protocol 12 (node pool): node management and task submission are
     # owner-level operations (submit runs arbitrary code), hidden in restricted
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
@@ -228,7 +232,7 @@ _heavy_limiter: anyio.lowlevel.RunVar[anyio.CapacityLimiter] = anyio.lowlevel.Ru
     "freecad_heavy_limiter"
 )
 _CONTROL_TOOLS = {"get_rpc_status", "get_task_status", "get_async_status"}
-_HEAVY_TOOLS = {"execute_code", "execute_code_headless", "run_fem_analysis"}
+_HEAVY_TOOLS = {"execute_code", "execute_code_headless", "run_fem_analysis", "fem_mesh"}
 
 
 def _tool_limiter(name: str) -> anyio.CapacityLimiter | None:
@@ -2443,6 +2447,58 @@ def run_fem_analysis(
         doc_name,
         analysis_name,
         timeout,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def fem_mesh(
+    ctx: Context,
+    doc_name: str,
+    target_object: str,
+    mesh_name: str = "FemMeshGmsh",
+    element_size: float | None = None,
+    order: Literal["1st", "2nd"] = "1st",
+    analysis_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Generate a Gmsh FEM mesh of a solid and store it as Fem::FemMeshGmsh.
+
+    The target object provides the geometry (its Shape is meshed as-is); a
+    PartDesign Body, a Part solid or a boolean result all work. ``element_size``
+    sets the maximum characteristic element length in millimetres; leaving it
+    null keeps Gmsh's automatic sizing. ``order`` selects first- or second-order
+    elements. When ``analysis_name`` names a Fem::FemAnalysis container, the
+    finished mesh joins that analysis, ready for ``run_fem_analysis``; the
+    solver additionally needs a material and at least one constraint in the
+    analysis.
+
+    The FreeCAD machine must have the Gmsh binary installed (FEM preferences or
+    PATH); a missing binary fails with Gmsh's own diagnostics. Meshing runs
+    synchronously on the FreeCAD GUI thread.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        target_object: Object whose shape is meshed.
+        mesh_name: Name for the Fem::FemMeshGmsh object.
+        element_size: Maximum characteristic element length in mm; null keeps automatic sizing.
+        order: Element order, "1st" or "2nd".
+        analysis_name: Optional Fem::FemAnalysis container to join the mesh to.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when only the numeric results are needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
+    """
+    return fem_mesh_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        target_object,
+        mesh_name,
+        element_size,
+        order,
+        analysis_name,
         include_screenshot,
         view_name,
     )

@@ -16,6 +16,7 @@ from xmlrpc.client import Fault
 
 from rpc_server.commands import register_commands, schedule_toggle_sync
 from rpc_server.fem_executor import run_fem_analysis as _run_fem_analysis
+from rpc_server.fem_meshing import fem_mesh as _fem_mesh
 from rpc_server.gui_dispatch import (
     cleanup_waker,
     dispatch_to_gui,
@@ -387,6 +388,21 @@ class FreeCADRPC:
             return res
         return {"success": False, "error": str(res)}
 
+    def fem_mesh(self, doc_name: str, mesh_name: str, target_name: str,
+                 element_size: float | None = None, order: str = "1st",
+                 analysis_name: str | None = None) -> dict[str, Any]:
+        """Generate a Gmsh mesh of a solid and store it as Fem::FemMeshGmsh."""
+        self._require_method("fem_mesh")
+        res = self._dispatch_gui(
+            lambda: self._fem_mesh_gui(
+                doc_name, mesh_name, target_name, element_size, order, analysis_name,
+            ),
+            operation_name="fem_mesh",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
     def execute_code_async(self, code: str) -> dict[str, Any]:
         """Start code execution in a background thread and return immediately.
 
@@ -725,6 +741,11 @@ class FreeCADRPC:
 
     def _run_fem_analysis_gui(self, doc_name: str, analysis_name: str):
         return _run_fem_analysis(doc_name, analysis_name)
+
+    def _fem_mesh_gui(self, doc_name: str, mesh_name: str, target_name: str,
+                      element_size: float | None, order: str,
+                      analysis_name: str | None):
+        return _fem_mesh(doc_name, mesh_name, target_name, element_size, order, analysis_name)
 
     def _delete_object_gui(self, doc_name: str, obj_name: str):
         if self._policy.restricted:

@@ -461,3 +461,13 @@ class FreeCADConnection:
         socket_timeout = max(self._timeout, 2 * timeout + self.RPC_TIMEOUT_MARGIN)
         with self._make_proxy(socket_timeout) as proxy:
             return proxy.run_fem_analysis(doc_name, analysis_name, timeout)
+
+    def fem_mesh(self, doc_name: str, mesh_name: str, target_name: str,
+                 element_size: float | None = None, order: str = "1st",
+                 analysis_name: str | None = None) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: FEM meshing is disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.fem_mesh(
+                doc_name, mesh_name, target_name, element_size, order, analysis_name,
+            )
