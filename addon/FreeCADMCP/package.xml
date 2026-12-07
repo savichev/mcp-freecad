@@ -6,9 +6,9 @@
   <date>2026-12-07</date>
   <maintainer email="nekanat.stock@gmail.com">neka-nat</maintainer>
   <license>MIT</license>
-  <url type="repository" branch="main">https://github.com/neka-nat/freecad-mcp</url>
-  <url type="bugtracker">https://github.com/neka-nat/freecad-mcp/issues</url>
-  <url type="readme">https://github.com/neka-nat/freecad-mcp/blob/main/README.md</url>
+  <url type="repository" branch="main">https://github.com/savichev/mcp-freecad</url>
+  <url type="bugtracker">https://github.com/savichev/mcp-freecad/issues</url>
+  <url type="readme">https://github.com/savichev/mcp-freecad/blob/main/README.md</url>
   <content>
     <workbench>
       <classname>FreeCADMCPAddonWorkbench</classname>

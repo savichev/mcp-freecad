@@ -30,7 +30,7 @@ launched by your client.
 ### 1. Install and start the FreeCAD addon
 
 ```bash
-git clone <this repository>
+git clone https://github.com/savichev/mcp-freecad.git
 cd mcp-freecad
 ```
 
