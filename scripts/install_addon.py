@@ -19,7 +19,10 @@ a restart is the verification.
 systemd user service that starts the FreeCAD GUI on demand for a containerised
 MCP server and proxies its RPC (:9876 -> :9875). The addon installation still
 runs as usual. Pass --launcher-bin to record a specific FreeCAD binary (e.g.
-freecad-daily) as LAUNCHER_FREECAD_BIN in the unit.
+freecad-daily) as LAUNCHER_FREECAD_BIN in the unit. It also installs the
+multi-instance template unit freecad-mcp-launcher@.service (not enabled — start
+instances with freecad-mcp-launcher@<N>.service and a
+~/.config/freecad-mcp/launcher-<N>.env file).
 
 Examples:
   python3 scripts/install_addon.py                 # symlink, default Mod dir
@@ -42,6 +45,7 @@ ADDON_SOURCE = REPO_ROOT / "addon" / "FreeCADMCP"
 PACKAGE_XML = ADDON_SOURCE / "package.xml"
 LAUNCHER_SCRIPT = REPO_ROOT / "scripts" / "freecad-mcp-launcher.py"
 LAUNCHER_UNIT = REPO_ROOT / "scripts" / "freecad-mcp-launcher.service"
+LAUNCHER_TEMPLATE_UNIT = REPO_ROOT / "scripts" / "freecad-mcp-launcher@.service"
 
 
 def repo_version() -> str:
@@ -123,17 +127,21 @@ def check(host: str, port: int, token: str | None) -> int:
 def install_launcher(launcher_bin: str | None) -> None:
     """Install the FreeCAD GUI launcher (Linux, systemd user service).
 
-    Copies the launcher script to ~/.local/bin and the unit to
-    ~/.config/systemd/user, then enables and restarts the service. Restarting
-    is safe for open documents: the GUI lives in its own transient scope, so a
-    launcher restart never kills it.
+    Copies the launcher script to ~/.local/bin and the single-instance unit to
+    ~/.config/systemd/user, then enables and restarts that service. Also
+    installs the multi-instance template unit ``freecad-mcp-launcher@.service``
+    (installed but not enabled — start instances with
+    ``systemctl --user enable --now freecad-mcp-launcher@<N>.service`` after
+    creating ``~/.config/freecad-mcp/launcher-<N>.env``). Restarting the
+    single service is safe for open documents: the GUI lives in its own
+    transient scope, so a launcher restart never kills it.
     """
     if not sys.platform.startswith("linux"):
         raise SystemExit(
             "The FreeCAD GUI launcher needs Linux with systemd user services; "
             "omit --launcher on other platforms."
         )
-    for src in (LAUNCHER_SCRIPT, LAUNCHER_UNIT):
+    for src in (LAUNCHER_SCRIPT, LAUNCHER_UNIT, LAUNCHER_TEMPLATE_UNIT):
         if not src.is_file():
             raise SystemExit(f"Launcher source not found: {src}")
 
@@ -153,6 +161,10 @@ def install_launcher(launcher_bin: str | None) -> None:
             f"Environment=DISPLAY=:0\nEnvironment=LAUNCHER_FREECAD_BIN={launcher_bin}\n",
         )
     unit_dest.write_text(unit_text, encoding="utf-8")
+    # The template unit is installed verbatim (its per-instance settings come
+    # from ~/.config/freecad-mcp/launcher-<N>.env), and is not enabled here.
+    template_dest = systemd_dir / "freecad-mcp-launcher@.service"
+    shutil.copy2(LAUNCHER_TEMPLATE_UNIT, template_dest)
 
     for action in (["daemon-reload"],
                    ["enable", "freecad-mcp-launcher.service"],
@@ -160,6 +172,7 @@ def install_launcher(launcher_bin: str | None) -> None:
         subprocess.run(["systemctl", "--user", *action], check=True)
 
     print(f"Installed launcher {launcher_dest} and unit {unit_dest}")
+    print(f"Installed template unit {template_dest} (enable instances separately)")
     if launcher_bin:
         print(f"  recorded LAUNCHER_FREECAD_BIN={launcher_bin}")
     print("Service enabled and started; restarting it later applies code changes "

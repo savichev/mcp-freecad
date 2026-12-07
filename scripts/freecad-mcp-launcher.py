@@ -93,20 +93,29 @@ def _proc_state(pid):
 
 
 def freecad_process_running():
-    """Is there a live (non-zombie) FreeCAD process from the same user?"""
+    """Is this launcher's FreeCAD GUI alive?
+
+    The GUI runs in its own transient scope (``{SCOPE_UNIT}.scope``), so detect
+    it by that cgroup rather than by process name: the MCP server (``freecad-mcp``)
+    and headless tools also carry a ``freecad`` comm, and mistaking them for the
+    GUI used to suppress the on-demand start -- and would collide between
+    multi-instance launchers, each of which owns a distinct scope.
+    """
+    scope_marker = f"/{SCOPE_UNIT}.scope"
     me = os.getuid()
     for entry in os.listdir("/proc"):
         if not entry.isdigit():
             continue
         try:
-            with open(f"/proc/{entry}/comm") as f:
-                comm = f.read().strip()
-            if not comm.startswith("freecad"):
+            if os.stat(f"/proc/{entry}").st_uid != me:
+                continue
+            with open(f"/proc/{entry}/cgroup", encoding="utf-8", errors="replace") as f:
+                cgroup = f.read()
+            if scope_marker not in cgroup:
                 continue
             if _proc_state(entry) == "Z":
                 continue
-            if os.stat(f"/proc/{entry}").st_uid == me:
-                return True
+            return True
         except OSError:
             continue
     return False
@@ -149,6 +158,10 @@ def ensure_freecad():
                 "systemd-run", "--user", "--scope",
                 f"--unit={SCOPE_UNIT}",
                 f"--setenv=DISPLAY={display}",
+                # Tell the addon which RPC port to bind so several instances on
+                # one host do not collide on the default 9875; it matches the
+                # port this launcher proxies to (LAUNCHER_RPC_PORT).
+                f"--setenv=FREECAD_MCP_RPC_PORT={RPC_PORT}",
                 FREECAD_BIN,
             ],
             stdout=subprocess.DEVNULL,
