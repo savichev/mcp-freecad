@@ -29,6 +29,7 @@ from .http_transport import (
 )
 from .operations import (
     close_document_operation,
+    create_array_operation,
     create_drawing_page_operation,
     create_document_operation,
     create_object_operation,
@@ -39,6 +40,7 @@ from .operations import (
     execute_code_operation,
     export_drawing_operation,
     export_objects_operation,
+    find_objects_operation,
     get_object_operation,
     get_objects_operation,
     get_parts_list_operation,
@@ -55,6 +57,7 @@ from .operations import (
     run_fem_analysis_operation,
     save_document_as_operation,
     save_document_operation,
+    set_appearance_operation,
     set_expression_operation,
     set_spreadsheet_operation,
 )
@@ -1196,6 +1199,129 @@ def set_expression(
         or the error.
     """
     return set_expression_operation(get_freecad_connection(), doc_name, obj_name, property_path, expression)
+
+
+@tool
+def find_objects(
+    ctx: Context,
+    doc_name: str,
+    type_id: str | None = None,
+    name_contains: str | None = None,
+    has_shape: bool | None = None,
+    volume_min: float | None = None,
+    volume_max: float | None = None,
+    limit: int = 100,
+) -> list[TextContent]:
+    """Search for objects in a document by type, name, shape, or volume.
+
+    Filters combine with AND; omitting one leaves that criterion unconstrained.
+    This is a read-only query — use get_object for a single object's full
+    serialized properties.
+
+    Args:
+        doc_name: The name of the document to search.
+        type_id: Exact FreeCAD type id to match, e.g. "Part::Box" or
+            "Part::Feature". Omit to match any type.
+        name_contains: Substring that an object's internal Name must contain.
+        has_shape: True keeps only objects with a Shape, False keeps only
+            objects without one. Omit to ignore shape.
+        volume_min: Minimum Shape volume (FreeCAD internal units, mm^3).
+            Objects without a computable volume are excluded when set.
+        volume_max: Maximum Shape volume (mm^3).
+        limit: Maximum number of matches to return (default 100). The reply
+            reports whether more matches exist beyond the limit.
+
+    Returns:
+        JSON with the matched objects (name, type_id, label, and volume when
+        available), the total match count, and a truncation flag.
+    """
+    return find_objects_operation(get_freecad_connection(), doc_name, type_id, name_contains,
+                                  has_shape, volume_min, volume_max, limit)
+
+
+@tool
+def create_array(
+    ctx: Context,
+    doc_name: str,
+    base_name: str,
+    array_type: Literal["linear", "polar"] = "linear",
+    count_x: int = 2,
+    count_y: int = 1,
+    count_z: int = 1,
+    spacing_x: list[float] | None = None,
+    spacing_y: list[float] | None = None,
+    spacing_z: list[float] | None = None,
+    count: int | None = None,
+    angle: float = 360.0,
+    center: list[float] | None = None,
+    fuse: bool = False,
+) -> list[TextContent]:
+    """Create a linear or polar Draft array from an existing object.
+
+    Builds a ``use_link=False`` Draft array (a plain Part::FeaturePython
+    object) so the result can feed boolean operations directly. The base
+    object is left untouched; the array is added as a new object.
+
+    For ``array_type="linear"`` copies are laid out on a grid:
+    ``count_x``/``count_y``/``count_z`` set the number of copies per axis and
+    ``spacing_x``/``spacing_y``/``spacing_z`` are 3-number spacing vectors
+    defaulting to (10,0,0), (0,10,0), (0,0,10).
+
+    For ``array_type="polar"`` copies are placed around ``center`` (default
+    the origin): ``count`` is the number of copies and ``angle`` the total
+    angle in degrees (default 360 for a full ring).
+
+    ``fuse`` merges the copies into a single solid where supported.
+
+    Args:
+        doc_name: The name of the document containing the base object.
+        base_name: Name of the existing object to array.
+        array_type: "linear" (grid) or "polar" (ring).
+        count_x, count_y, count_z: Linear copy counts per axis.
+        spacing_x, spacing_y, spacing_z: Linear spacing vectors (3 numbers).
+        count: Polar copy count.
+        angle: Polar total angle in degrees.
+        center: Polar centre as 3 numbers; defaults to the origin.
+        fuse: Merge copies into one solid (default False).
+
+    Returns:
+        A message with the new array's name, type and element count.
+    """
+    return create_array_operation(get_freecad_connection(), doc_name, base_name, array_type,
+                                  count_x, count_y, count_z, spacing_x, spacing_y, spacing_z,
+                                  count, angle, center, fuse)
+
+
+@tool
+def set_appearance(
+    ctx: Context,
+    doc_name: str,
+    obj_name: str,
+    color: list[float] | None = None,
+    transparency: float | None = None,
+    line_color: list[float] | None = None,
+    line_width: float | None = None,
+) -> list[TextContent]:
+    """Change an object's on-screen appearance (colour, transparency, lines).
+
+    Appearance lives on the object's ViewObject, so this needs the FreeCAD GUI
+    process; headless documents have no ViewObject. At least one field must be
+    provided. Geometry is not touched.
+
+    Args:
+        doc_name: The name of the document containing the object.
+        obj_name: The object to restyle.
+        color: Fill colour as an RGB or RGBA list of numbers (each 0-1),
+            e.g. [0.8, 0.2, 0.2] or [0.8, 0.2, 0.2, 0.5].
+        transparency: 0 (opaque) to 100 (fully transparent).
+        line_color: Edge colour as an RGB or RGBA list.
+        line_width: Positive edge width.
+
+    Returns:
+        A message listing the appearance properties that were changed.
+    """
+    return set_appearance_operation(get_freecad_connection(), doc_name, obj_name, color,
+                                    transparency, line_color, line_width)
 
 
 @tool

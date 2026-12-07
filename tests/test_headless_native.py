@@ -142,3 +142,9 @@ def test_native_drawing_page_creation_and_dxf_export() -> None:
     if "NATIVE_DXF_TEMPLATES_MISSING" in reply["output"]:
         pytest.skip("TechDraw templates are not installed")
     assert "NATIVE_DRAWINGS_OK" in reply["output"], reply
+
+
+def test_native_search_and_arrays() -> None:
+    reply = _run_addon_scenario("search_array_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_SEARCH_ARRAY_OK" in reply["output"], reply

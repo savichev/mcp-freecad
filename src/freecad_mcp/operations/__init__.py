@@ -1,5 +1,6 @@
 from .core import (
     close_document_operation,
+    create_array_operation,
     create_drawing_page_operation,
     create_document_operation,
     create_object_operation,
@@ -10,6 +11,7 @@ from .core import (
     execute_code_operation,
     export_drawing_operation,
     export_objects_operation,
+    find_objects_operation,
     get_object_operation,
     get_objects_operation,
     get_parts_list_operation,
@@ -26,12 +28,14 @@ from .core import (
     run_fem_analysis_operation,
     save_document_as_operation,
     save_document_operation,
+    set_appearance_operation,
     set_expression_operation,
     set_spreadsheet_operation,
 )
 
 __all__ = [
     "close_document_operation",
+    "create_array_operation",
     "create_drawing_page_operation",
     "create_document_operation",
     "create_object_operation",
@@ -42,6 +46,7 @@ __all__ = [
     "execute_code_operation",
     "export_drawing_operation",
     "export_objects_operation",
+    "find_objects_operation",
     "get_object_operation",
     "get_objects_operation",
     "get_parts_list_operation",
@@ -58,6 +63,7 @@ __all__ = [
     "run_fem_analysis_operation",
     "save_document_as_operation",
     "save_document_operation",
+    "set_appearance_operation",
     "set_expression_operation",
     "set_spreadsheet_operation",
 ]

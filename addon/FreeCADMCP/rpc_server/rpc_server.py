@@ -53,6 +53,9 @@ from rpc_server.measurements import (
     shape_report as _shape_report,
 )
 from rpc_server.sheets import read_sheet as _read_sheet, write_cells as _write_cells
+from rpc_server.search import filter_objects as _filter_objects
+from rpc_server.arrays import create_array as _create_draft_array
+from rpc_server.appearance import apply_appearance as _apply_appearance
 
 rpc_server_thread = None
 rpc_server_instance = None
@@ -869,6 +872,57 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def find_objects(
+        self, doc_name: str, type_id: str | None = None,
+        name_contains: str | None = None, has_shape: bool | None = None,
+        volume_min: float | None = None, volume_max: float | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        """Search objects by type, name, shape presence, or volume."""
+        return _query_on_gui(
+            lambda: self._find_objects_gui(
+                doc_name, type_id, name_contains, has_shape,
+                volume_min, volume_max, limit,
+            ),
+            "find_objects", self._generation,
+        )
+
+    def create_array(
+        self, doc_name: str, base_name: str, array_type: str = "linear",
+        count_x: int = 2, count_y: int = 1, count_z: int = 1,
+        spacing_x: Any = None, spacing_y: Any = None, spacing_z: Any = None,
+        count: Any = None, angle: float = 360.0, center: Any = None,
+        fuse: bool = False,
+    ) -> dict[str, Any]:
+        """Create a linear or polar Draft array of an existing object."""
+        self._require_method("create_array")
+        res = self._dispatch_gui(
+            lambda: self._create_array_gui(
+                doc_name, base_name, array_type, count_x, count_y, count_z,
+                spacing_x, spacing_y, spacing_z, count, angle, center, fuse,
+            ),
+            operation_name="create_array",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def set_appearance(
+        self, doc_name: str, obj_name: str, color: Any = None,
+        transparency: Any = None, line_color: Any = None, line_width: Any = None,
+    ) -> dict[str, Any]:
+        """Set an object's colour, transparency, line colour and line width."""
+        self._require_method("set_appearance")
+        res = self._dispatch_gui(
+            lambda: self._set_appearance_gui(
+                doc_name, obj_name, color, transparency, line_color, line_width,
+            ),
+            operation_name="set_appearance",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def _save_document_gui(self, doc_name: str) -> dict[str, Any]:
         try:
             doc = FreeCAD.getDocument(doc_name)
@@ -1065,6 +1119,60 @@ class FreeCADRPC:
             f"via RPC.\n"
         )
         return reply
+
+    def _find_objects_gui(
+        self, doc_name: str, type_id: str | None, name_contains: str | None,
+        has_shape: bool | None, volume_min: float | None, volume_max: float | None,
+        limit: int,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return {"success": True, **_filter_objects(
+            doc, type_id, name_contains, has_shape, volume_min, volume_max, limit,
+        )}
+
+    def _create_array_gui(
+        self, doc_name: str, base_name: str, array_type: str,
+        count_x: int, count_y: int, count_z: int,
+        spacing_x: Any, spacing_y: Any, spacing_z: Any,
+        count: Any, angle: float, center: Any, fuse: bool,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_draft_array(
+            doc, base_name, array_type, count_x, count_y, count_z,
+            spacing_x, spacing_y, spacing_z, count, angle, center, fuse,
+        )
+
+    def _set_appearance_gui(
+        self, doc_name: str, obj_name: str, color: Any,
+        transparency: Any, line_color: Any, line_width: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        obj = doc.getObject(obj_name)
+        if obj is None:
+            raise ValueError(f"Object '{obj_name}' not found in document '{doc_name}'.")
+        if color is None and transparency is None and line_color is None and line_width is None:
+            raise ValueError(
+                "At least one of color, transparency, line_color, line_width must be provided."
+            )
+        changed = _apply_appearance(
+            getattr(obj, "ViewObject", None), color, transparency, line_color, line_width,
+        )
+        doc.recompute()
+        FreeCAD.Console.PrintMessage(f"Updated appearance of '{obj.Name}' via RPC.\n")
+        return {"success": True, "object": obj.Name, "changed": changed,
+                "mutation_outcome": "completed"}
 
     def _insert_part_from_library(self, relative_path):
         try:

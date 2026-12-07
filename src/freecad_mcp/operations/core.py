@@ -610,3 +610,77 @@ def set_expression_operation(
     except Exception as e:
         logger.error(f"Failed to set expression: {str(e)}")
         return error_response(f"Failed to set expression: {str(e)}")
+
+
+def find_objects_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    type_id: str | None = None,
+    name_contains: str | None = None,
+    has_shape: bool | None = None,
+    volume_min: float | None = None,
+    volume_max: float | None = None,
+    limit: int = 100,
+) -> ToolResponse:
+    try:
+        res = freecad.find_objects(doc_name, type_id, name_contains, has_shape,
+                                   volume_min, volume_max, limit)
+        if not res.get("success"):
+            return _failure(f"Failed to search objects: {res.get('error')}", res)
+        if not res.get("matches"):
+            return text_response(f"No objects in '{doc_name}' matched the filters.")
+        return json_response(res)
+    except Exception as e:
+        logger.error(f"Failed to find objects: {str(e)}")
+        return error_response(f"Failed to find objects: {str(e)}")
+
+
+def create_array_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    base_name: str,
+    array_type: str,
+    count_x: int,
+    count_y: int,
+    count_z: int,
+    spacing_x: list[float] | None,
+    spacing_y: list[float] | None,
+    spacing_z: list[float] | None,
+    count: int | None,
+    angle: float,
+    center: list[float] | None,
+    fuse: bool,
+) -> ToolResponse:
+    try:
+        res = freecad.create_array(doc_name, base_name, array_type, count_x, count_y, count_z,
+                                   spacing_x, spacing_y, spacing_z, count, angle, center, fuse)
+        if res.get("success"):
+            return text_response(
+                f"Created {res['array_type']} array '{res['array_name']}' "
+                f"({res['elements']} element(s), {res['type_id']}) from '{base_name}'."
+            )
+        return _failure(f"Failed to create array: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to create array: {str(e)}")
+        return error_response(f"Failed to create array: {str(e)}")
+
+
+def set_appearance_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    obj_name: str,
+    color: list[float] | None,
+    transparency: float | None,
+    line_color: list[float] | None,
+    line_width: float | None,
+) -> ToolResponse:
+    try:
+        res = freecad.set_appearance(doc_name, obj_name, color, transparency,
+                                     line_color, line_width)
+        if res.get("success"):
+            changed = ", ".join(res.get("changed", []))
+            return text_response(f"Updated appearance of '{res['object']}': {changed}.")
+        return _failure(f"Failed to set appearance: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to set appearance: {str(e)}")
+        return error_response(f"Failed to set appearance: {str(e)}")

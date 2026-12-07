@@ -224,6 +224,33 @@ class FreeCADConnection:
     ) -> dict[str, Any]:
         return self._call("set_expression", doc_name, obj_name, property_path, expression)
 
+    def find_objects(
+        self, doc_name: str, type_id: str | None = None,
+        name_contains: str | None = None, has_shape: bool | None = None,
+        volume_min: float | None = None, volume_max: float | None = None,
+        limit: int = 100,
+    ) -> dict[str, Any]:
+        return self._call("find_objects", doc_name, type_id, name_contains, has_shape,
+                          volume_min, volume_max, limit)
+
+    def create_array(
+        self, doc_name: str, base_name: str, array_type: str = "linear",
+        count_x: int = 2, count_y: int = 1, count_z: int = 1,
+        spacing_x: list[float] | None = None, spacing_y: list[float] | None = None,
+        spacing_z: list[float] | None = None, count: int | None = None,
+        angle: float = 360.0, center: list[float] | None = None, fuse: bool = False,
+    ) -> dict[str, Any]:
+        return self._call("create_array", doc_name, base_name, array_type, count_x, count_y,
+                          count_z, spacing_x, spacing_y, spacing_z, count, angle, center, fuse)
+
+    def set_appearance(
+        self, doc_name: str, obj_name: str, color: list[float] | None = None,
+        transparency: float | None = None, line_color: list[float] | None = None,
+        line_width: float | None = None,
+    ) -> dict[str, Any]:
+        return self._call("set_appearance", doc_name, obj_name, color, transparency,
+                          line_color, line_width)
+
     def insert_part_from_library(self, relative_path: str) -> dict[str, Any]:
         return self._call("insert_part_from_library", relative_path)
 
