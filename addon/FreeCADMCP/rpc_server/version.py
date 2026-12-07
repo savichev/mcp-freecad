@@ -23,4 +23,5 @@ __version__ = _read_version()
 # Protocol 6 adds an owner-enforced restricted_call endpoint.
 # Protocol 7 adds drawing pages/export, mass properties, file import/export,
 # document save/close and spreadsheet/expression methods.
-PROTOCOL_VERSION = 7
+# Protocol 8 adds object search, Draft arrays and appearance control.
+PROTOCOL_VERSION = 8
