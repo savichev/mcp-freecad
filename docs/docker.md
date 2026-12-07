@@ -1,6 +1,6 @@
 # Running the MCP server in Docker
 
-[Back to README](../README.md) · [Configuration](configuration.md)
+[Back to README](../README.md) · [Configuration](configuration.md) · [Русский](ru/docker.md)
 
 If you would rather not install Python or uv on your host, you can run the MCP
 server in Docker. FreeCAD and the addon still run on the host; the container only

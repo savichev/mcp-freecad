@@ -1,6 +1,6 @@
 # Tools
 
-[Back to README](../README.md) · [Configuration](configuration.md) · [Code execution](execution.md)
+[Back to README](../README.md) · [Configuration](configuration.md) · [Code execution](execution.md) · [Русский](ru/tools.md)
 
 ## Available tools
 

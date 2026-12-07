@@ -1,6 +1,6 @@
 # Installation
 
-[Back to README](../README.md) · [Configuration](configuration.md)
+[Back to README](../README.md) · [Configuration](configuration.md) · [Русский](ru/installation.md)
 
 Install FreeCAD and [uv / uvx](https://docs.astral.sh/uv/guides/tools/) before
 setting up the addon and MCP client. The MCP server requires Python 3.12 or later.
@@ -13,8 +13,8 @@ Do not install the `freecad-mcp` package into FreeCAD's bundled Python.
 ## Install the addon
 
 ```bash
-git clone https://github.com/neka-nat/freecad-mcp.git
-cd freecad-mcp
+git clone https://github.com/savichev/mcp-freecad.git
+cd mcp-freecad
 ```
 
 Install the `addon/FreeCADMCP` directory into the addon directory for your

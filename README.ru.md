@@ -35,17 +35,17 @@
 ### 1. Установите и запустите аддон
 
 ```bash
-git clone <адрес этого репозитория>
+git clone https://github.com/savichev/mcp-freecad.git
 cd mcp-freecad
 ```
 
-Скопируйте `addon/FreeCADMCP` в [каталог аддонов FreeCAD](docs/installation.md#addon-directory)
+Скопируйте `addon/FreeCADMCP` в [каталог аддонов FreeCAD](docs/ru/installation.md#каталог-аддонов)
 (например `~/.local/share/FreeCAD/Mod` на Linux или `%APPDATA%\FreeCAD\Mod` на
 Windows), затем перезапустите FreeCAD. Выберите верстак **MCP Addon** и нажмите
 **Start RPC Server** на панели инструментов **FreeCAD MCP**.
 
 Платформозависимые команды и скриншоты — в руководстве по установке
-[docs/installation.md](docs/installation.md).
+[docs/ru/installation.md](docs/ru/installation.md).
 
 ### 2. Подключите Claude Desktop
 
@@ -80,7 +80,7 @@ Windows), затем перезапустите FreeCAD. Выберите вер
   Spreadsheet (значения и формулы `=...`); `set_expression` привязывает свойство
   объекта к выражению FreeCAD (например, к алиасу ячейки таблицы).
 
-Полный список инструментов — в [docs/tools.md](docs/tools.md).
+Полный список инструментов — в [docs/ru/tools.md](docs/ru/tools.md).
 
 ## Инструменты
 
@@ -142,7 +142,7 @@ Windows), затем перезапустите FreeCAD. Выберите вер
 машины: включите **Remote Connections**, задайте **Allowed IPs** (список IP или
 подсетей IPv4 через запятую) и перезапустите сервер. MCP-серверу передайте
 `--host <адрес>` и токен через `FREECAD_MCP_TOKEN`. Подробности и вариант с SSH-
-туннелем — в [docs/configuration.md](docs/configuration.md).
+туннелем — в [docs/ru/configuration.md](docs/ru/configuration.md).
 
 **Важно**: без токена любой, кто дотянется до порта, получит выполнение
 произвольного Python в вашем FreeCAD от имени вашего пользователя. Всегда
@@ -180,7 +180,7 @@ freecad-mcp --transport sse               # устаревший вариант
 Отказ от Python/FEM/файлов в пользу типизированных CAD-операций с областью
 действия по каталогам проекта. Включается на обеих сторонах
 (`--restricted` + `restricted_mode` в настройках аддона). Подробно —
-[docs/restricted-mode.md](docs/restricted-mode.md).
+[docs/ru/restricted-mode.md](docs/ru/restricted-mode.md).
 
 В ограниченном режиме доступны создание/редактирование примитивов
 (`Part::Box`, `Cylinder`, `Cone`, `Sphere`, `Torus`), измерения, сохранение и
@@ -199,7 +199,7 @@ docker run --rm --init --network host freecad-mcp
 С `--network host` контейнер видит аддон на `localhost:9875` и отдаёт MCP на
 `http://localhost:8000/mcp` — без токенов и дополнительной настройки (только
 Linux). Мостовую сеть, Claude Desktop через stdio и вариант без токенов —
-[docs/docker.md](docs/docker.md).
+[docs/ru/docker.md](docs/ru/docker.md).
 
 `execute_code_headless` в образе недоступен (внутри нет FreeCADCmd).
 
@@ -216,13 +216,13 @@ Linux). Мостовую сеть, Claude Desktop через stdio и вариа
 
 | Руководство | О чём |
 | --- | --- |
-| [Installation](docs/installation.md) | Каталог аддонов, установка по платформам |
-| [Configuration](docs/configuration.md) | Автозапуск, скриншоты, удалённый доступ, HTTP |
-| [Restricted mode](docs/restricted-mode.md) | Ограниченный режим |
-| [Docker](docs/docker.md) | Запуск в контейнере |
-| [Tools](docs/tools.md) | Все инструменты, чертежи, измерения, файлы, таблицы |
-| [Code execution](docs/execution.md) | Режимы выполнения кода и таймауты |
-| [Demos and examples](docs/examples.md) | Демо и интеграции |
+| [Установка](docs/ru/installation.md) | Каталог аддонов, установка по платформам |
+| [Настройка](docs/ru/configuration.md) | Автозапуск, скриншоты, удалённый доступ, HTTP |
+| [Ограниченный режим](docs/ru/restricted-mode.md) | Типизированные CAD-операции и область действия |
+| [Docker](docs/ru/docker.md) | Запуск в контейнере |
+| [Инструменты](docs/ru/tools.md) | Все инструменты, чертежи, измерения, файлы, таблицы |
+| [Выполнение кода](docs/ru/execution.md) | Режимы выполнения кода и таймауты |
+| [Демо и примеры](docs/ru/examples.md) | Демо и интеграции |
 
 ## Лицензия
 
