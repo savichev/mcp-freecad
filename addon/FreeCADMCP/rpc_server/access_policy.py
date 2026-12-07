@@ -45,6 +45,9 @@ BLOCKED_METHODS = {
     # Protocol 10: section views and BOM spreadsheets are advanced TechDraw
     # tooling, blocked like the rest of the drawing family.
     "add_drawing_section", "add_drawing_bom",
+    # Protocol 11: Part Design bodies and sketch-based features are complex
+    # parametric modelling, blocked like create_sketch/create_assembly.
+    "create_body", "create_pad", "create_pocket", "create_revolution",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
@@ -59,6 +62,9 @@ SCOPED_METHODS = {
     # Protocol 10: boolean combinations and edge treatments create native Part
     # composites (COMPOSITE_TYPES) -- no scripting, no filesystem access.
     "boolean_operation", "fillet", "chamfer",
+    # Protocol 11: inter-object measurement is read-only, like
+    # get_mass_properties -- it never modifies geometry.
+    "measure_distance", "measure_angle",
 }
 
 

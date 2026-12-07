@@ -182,3 +182,9 @@ def test_native_drawing_section_and_bom() -> None:
     if "NATIVE_SECTION_BOM_TEMPLATES_MISSING" in reply["output"]:
         pytest.skip("TechDraw templates are not installed")
     assert "NATIVE_SECTION_BOM_OK" in reply["output"], reply
+
+
+def test_native_part_design_and_measurements() -> None:
+    reply = _run_addon_scenario("part_design_measurements_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_P11_OK" in reply["output"], reply

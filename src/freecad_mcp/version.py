@@ -19,7 +19,8 @@ from typing import Any
 # assembly (App::Part / App::Link / placement) methods.
 # Protocol 10 adds boolean operations, fillet/chamfer edge treatments,
 # TechDraw section views and BOM spreadsheets.
-PROTOCOL_VERSION = 10
+# Protocol 11 adds Part Design bodies/features and inter-object measurement.
+PROTOCOL_VERSION = 11
 
 try:
     __version__ = version("freecad-mcp")

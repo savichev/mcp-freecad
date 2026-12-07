@@ -767,11 +767,13 @@ def create_sketch_operation(
     geometry: list[Any],
     constraints: list[Any] | None,
     attachment: Any,
+    body_name: str | None,
     include_screenshot: bool = True,
     view_name: str = "Isometric",
 ) -> ToolResponse:
     try:
-        res = freecad.create_sketch(doc_name, name, geometry, constraints, attachment)
+        res = freecad.create_sketch(doc_name, name, geometry, constraints, attachment,
+                                    body_name)
         if not res.get("success"):
             return _failure(f"Failed to create sketch: {res.get('error')}", res)
         message = (
@@ -779,6 +781,8 @@ def create_sketch_operation(
             f"{res['constraint_count']} constraints, DoF {res['dof']}, "
             f"fully constrained: {res['fully_constrained']})."
         )
+        if res.get("body_name"):
+            message = f"{message} Inside Body '{res['body_name']}'."
         if res.get("warning"):
             message = f"{message} Warning: {res['warning']}"
         response = text_response(message)
@@ -1015,3 +1019,155 @@ def add_drawing_bom_operation(
     except Exception as e:
         logger.error(f"Failed to add drawing BOM: {str(e)}")
         return error_response(f"Failed to add drawing BOM: {str(e)}")
+
+
+def create_body_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    name: str,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_body(doc_name, name)
+        if not res.get("success"):
+            return _failure(f"Failed to create body: {res.get('error')}", res)
+        response = text_response(f"Created PartDesign body '{res['body_name']}'.")
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create body: {str(e)}")
+        return error_response(f"Failed to create body: {str(e)}")
+
+
+def create_pad_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    body_name: str,
+    profile: str,
+    length: float,
+    reversed: bool,
+    midplane: bool,
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_pad(doc_name, body_name, profile, length,
+                                 reversed, midplane, name)
+        detail = f"length {res['length']}, midplane {res['midplane']}"
+        response = text_response(
+            f"Created pad '{res['feature_name']}' on body '{res['body_name']}' "
+            f"(profile '{res['profile']}', {detail})."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create pad: {str(e)}")
+        return error_response(f"Failed to create pad: {str(e)}")
+
+
+def create_pocket_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    body_name: str,
+    profile: str,
+    length: float,
+    reversed: bool,
+    midplane: bool,
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_pocket(doc_name, body_name, profile, length,
+                                    reversed, midplane, name)
+        detail = f"length {res['length']}, midplane {res['midplane']}"
+        response = text_response(
+            f"Created pocket '{res['feature_name']}' on body '{res['body_name']}' "
+            f"(profile '{res['profile']}', {detail})."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create pocket: {str(e)}")
+        return error_response(f"Failed to create pocket: {str(e)}")
+
+
+def create_revolution_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    body_name: str,
+    profile: str,
+    axis_name: str,
+    angle: float,
+    reversed: bool,
+    midplane: bool,
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_revolution(doc_name, body_name, profile, axis_name,
+                                        angle, reversed, midplane, name)
+        detail = f"angle {res['angle']} deg"
+        response = text_response(
+            f"Created revolution '{res['feature_name']}' on body '{res['body_name']}' "
+            f"(profile '{res['profile']}', {detail})."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create revolution: {str(e)}")
+        return error_response(f"Failed to create revolution: {str(e)}")
+
+
+def measure_distance_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    object1: str,
+    object2: str,
+) -> ToolResponse:
+    # Text-only: a read-only measurement, like get_mass_properties.
+    try:
+        res = freecad.measure_distance(doc_name, object1, object2)
+        if not res.get("success"):
+            return _failure(f"Failed to measure distance: {res.get('error')}", res)
+        return text_response(
+            f"Distance between '{res['object1']}' and '{res['object2']}': "
+            f"{res['distance']}."
+        )
+    except Exception as e:
+        logger.error(f"Failed to measure distance: {str(e)}")
+        return error_response(f"Failed to measure distance: {str(e)}")
+
+
+def measure_angle_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    object1: str,
+    object2: str,
+    sub1: Any,
+    sub2: Any,
+) -> ToolResponse:
+    # Text-only: a read-only measurement, like get_mass_properties.
+    try:
+        res = freecad.measure_angle(doc_name, object1, object2, sub1, sub2)
+        if not res.get("success"):
+            return _failure(f"Failed to measure angle: {res.get('error')}", res)
+        first, second = res["object1"], res["object2"]
+        return text_response(
+            f"Angle between '{first['name']}' ({first['reference']}) and "
+            f"'{second['name']}' ({second['reference']}): {res['angle_degrees']} deg."
+        )
+    except Exception as e:
+        logger.error(f"Failed to measure angle: {str(e)}")
+        return error_response(f"Failed to measure angle: {str(e)}")

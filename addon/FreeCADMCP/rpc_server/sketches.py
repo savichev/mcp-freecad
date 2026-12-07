@@ -207,6 +207,7 @@ def create_sketch(
     geometry: list[Any],
     constraints: list[Any] | None = None,
     attachment: dict[str, Any] | None = None,
+    body_name: str | None = None,
 ) -> dict[str, Any]:
     """Create a Sketcher sketch with the given geometry and constraints.
 
@@ -256,8 +257,23 @@ def create_sketch(
             raise ValueError("attachment.map_mode must be a non-empty string")
         attach = (support, subelement, map_mode)
 
+    body = None
+    if body_name is not None:
+        if not isinstance(body_name, str) or not body_name:
+            raise ValueError("body_name must be a non-empty string")
+        body = doc.getObject(body_name)
+        if body is None:
+            raise ValueError(f"body '{body_name}' not found in document '{doc.Name}'")
+        if getattr(body, "TypeId", "") != "PartDesign::Body":
+            raise ValueError(
+                f"body '{body_name}' is a {body.TypeId}, not a PartDesign::Body"
+            )
+
     def build() -> dict[str, Any]:
         sketch = doc.addObject("Sketcher::SketchObject", name)
+        if body is not None:
+            # A Part Design profile sketch must live inside the Body.
+            body.addObject(sketch)
         if attach is not None:
             support, subelement, map_mode = attach
             sketch.AttachmentSupport = [(support, subelement)]
@@ -270,6 +286,7 @@ def create_sketch(
         return {
             "success": True,
             "sketch_name": sketch.Name,
+            "body_name": body.Name if body is not None else None,
             "geometry_count": sketch.GeometryCount,
             "constraint_count": sketch.ConstraintCount,
             "fully_constrained": bool(sketch.FullyConstrained),

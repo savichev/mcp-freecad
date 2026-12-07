@@ -37,10 +37,14 @@ from .operations import (
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
+    create_body_operation,
     create_drawing_page_operation,
     create_document_operation,
     create_link_operation,
     create_object_operation,
+    create_pad_operation,
+    create_pocket_operation,
+    create_revolution_operation,
     create_sketch_operation,
     delete_object_operation,
     edit_object_operation,
@@ -63,6 +67,8 @@ from .operations import (
     import_file_operation,
     insert_part_from_library_operation,
     list_documents_operation,
+    measure_angle_operation,
+    measure_distance_operation,
     reload_document_operation,
     run_fem_analysis_operation,
     save_document_as_operation,
@@ -109,6 +115,9 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 10: section views and BOM spreadsheets are advanced TechDraw
     # tooling; boolean/fillet/chamfer stay scoped (native Part composites).
     "add_drawing_section", "add_drawing_bom",
+    # Protocol 11: Part Design bodies and features are complex parametric
+    # modelling; distance/angle measurement stays scoped (read-only).
+    "create_body", "create_pad", "create_pocket", "create_revolution",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -1483,6 +1492,7 @@ def create_sketch(
     geometry: list[dict[str, Any]],
     constraints: list[dict[str, Any]] | None = None,
     attachment: dict[str, Any] | None = None,
+    body_name: str | None = None,
     include_screenshot: bool = True,
     view_name: ViewName = "Isometric",
 ) -> list[TextContent | ImageContent]:
@@ -1509,7 +1519,8 @@ def create_sketch(
     The reply reports the solver status, degrees of freedom and whether the
     sketch is fully constrained. ``attachment`` (optional) maps the sketch onto
     a plane or face: {"object": name, "subelement": "Face1" or "", "map_mode":
-    "FlatFace"}.
+    "FlatFace"}. ``body_name`` (optional) places the sketch inside a
+    ``PartDesign::Body`` so it can serve as a profile for Pad/Pocket/Revolution.
 
     Args:
         doc_name: The document to create the sketch in.
@@ -1517,6 +1528,7 @@ def create_sketch(
         geometry: Non-empty list of geometry entries (see above).
         constraints: Optional list of constraint entries.
         attachment: Optional attachment spec.
+        body_name: Optional PartDesign::Body to place the sketch in.
         include_screenshot: Whether to return a screenshot (default True).
         view_name: Screenshot orientation (default "Isometric").
 
@@ -1532,6 +1544,7 @@ def create_sketch(
         geometry,
         constraints,
         attachment,
+        body_name,
         include_screenshot,
         view_name,
     )
@@ -1884,6 +1897,254 @@ def add_drawing_bom(
         x,
         y,
         sheet_name,
+    )
+
+
+@tool
+def create_body(
+    ctx: Context,
+    doc_name: str,
+    name: str,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Create an empty Part Design body in the document.
+
+    A PartDesign::Body is the container for sketch-based solid features
+    (pads, pockets, revolutions). Profiles for those features are sketches
+    created with create_sketch(..., body_name=...).
+
+    Args:
+        doc_name: The document to create the body in.
+        name: Requested body name (FreeCAD may sanitise it).
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the body name, plus a screenshot.
+    """
+    return create_body_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def create_pad(
+    ctx: Context,
+    doc_name: str,
+    body_name: str,
+    profile: str,
+    length: float,
+    reversed: bool = False,
+    midplane: bool = False,
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Extrude a body profile sketch into a solid pad.
+
+    ``profile`` is a Sketcher sketch inside ``body_name`` (created with
+    create_sketch(..., body_name=...)); ``length`` is the extrusion height.
+    ``reversed`` flips the direction, ``midplane`` extrudes symmetrically
+    around the profile plane. The pad chains onto the body automatically.
+
+    Args:
+        doc_name: The document containing the body and sketch.
+        body_name: The PartDesign::Body receiving the pad.
+        profile: Name of the profile sketch inside the body.
+        length: Extrusion height (positive).
+        reversed: Extrude in the opposite direction (default False).
+        midplane: Extrude symmetrically around the sketch plane (default False).
+        name: Optional name for the pad feature.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the pad name, plus a screenshot.
+    """
+    return create_pad_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        body_name,
+        profile,
+        length,
+        reversed,
+        midplane,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def create_pocket(
+    ctx: Context,
+    doc_name: str,
+    body_name: str,
+    profile: str,
+    length: float,
+    reversed: bool = False,
+    midplane: bool = False,
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Cut a body profile sketch out of the existing solid.
+
+    ``profile`` is a Sketcher sketch inside ``body_name``; ``length`` is the
+    cut depth. ``reversed``/``midplane`` choose the cutting direction: with the
+    sketch on the profile plane, ``reversed=True`` cuts into the material
+    (``reversed=False`` may cut into empty space and change nothing).
+
+    Args:
+        doc_name: The document containing the body and sketch.
+        body_name: The PartDesign::Body receiving the pocket.
+        profile: Name of the profile sketch inside the body.
+        length: Cut depth (positive).
+        reversed: Cut in the opposite direction (default False).
+        midplane: Cut symmetrically around the sketch plane (default False).
+        name: Optional name for the pocket feature.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the pocket name, plus a screenshot.
+    """
+    return create_pocket_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        body_name,
+        profile,
+        length,
+        reversed,
+        midplane,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def create_revolution(
+    ctx: Context,
+    doc_name: str,
+    body_name: str,
+    profile: str,
+    axis_name: str = "V_Axis",
+    angle: float = 360.0,
+    reversed: bool = False,
+    midplane: bool = False,
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Revolve a body profile sketch around a sketch axis into a solid.
+
+    ``axis_name`` picks the revolution axis -- one of "V_Axis" (vertical),
+    "H_Axis" (horizontal) or "N_Axis" (normal), defaulting to "V_Axis";
+    ``angle`` is the sweep in degrees, in (0, 360]. The profile sketch must
+    sit off the axis and in a plane that contains it (for a torus, rotate the
+    sketch so its plane holds the axis).
+
+    Args:
+        doc_name: The document containing the body and sketch.
+        body_name: The PartDesign::Body receiving the revolution.
+        profile: Name of the profile sketch inside the body.
+        axis_name: Revolution axis: "V_Axis", "H_Axis" or "N_Axis".
+        angle: Sweep angle in degrees (default 360).
+        reversed: Revolve in the opposite direction (default False).
+        midplane: Revolve symmetrically around the sketch plane (default False).
+        name: Optional name for the revolution feature.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the revolution name, plus a screenshot.
+    """
+    return create_revolution_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        body_name,
+        profile,
+        axis_name,
+        angle,
+        reversed,
+        midplane,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def measure_distance(
+    ctx: Context,
+    doc_name: str,
+    object1: str,
+    object2: str,
+) -> list[TextContent]:
+    """Minimum distance between two object shapes.
+
+    Read-only; reports the distance plus the closest point pairs (a planar
+    gap can yield several pairs).
+
+    Args:
+        doc_name: The document containing both objects.
+        object1: First object name.
+        object2: Second object name.
+
+    Returns:
+        A message with the distance and closest points.
+    """
+    return measure_distance_operation(
+        get_freecad_connection(),
+        doc_name,
+        object1,
+        object2,
+    )
+
+
+@tool
+def measure_angle(
+    ctx: Context,
+    doc_name: str,
+    object1: str,
+    object2: str,
+    sub1: str | None = None,
+    sub2: str | None = None,
+) -> list[TextContent]:
+    """Angle in degrees between two objects via face normals or edge tangents.
+
+    By default the angle is between the normals of each object's first face.
+    Pass ``sub1``/``sub2`` (e.g. "Face2" or "Edge3", 0-based) to measure a
+    specific sub-element instead: faces contribute their normal, edges their
+    tangent. Read-only.
+
+    Args:
+        doc_name: The document containing both objects.
+        object1: First object name.
+        object2: Second object name.
+        sub1: Optional sub-element of the first object (0-based "FaceN"/"EdgeN").
+        sub2: Optional sub-element of the second object.
+
+    Returns:
+        A message with the angle in degrees and the references used.
+    """
+    return measure_angle_operation(
+        get_freecad_connection(),
+        doc_name,
+        object1,
+        object2,
+        sub1,
+        sub2,
     )
 
 
