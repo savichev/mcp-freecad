@@ -48,6 +48,7 @@ BLOCKED_METHODS = {
     # Protocol 11: Part Design bodies and sketch-based features are complex
     # parametric modelling, blocked like create_sketch/create_assembly.
     "create_body", "create_pad", "create_pocket", "create_revolution",
+    "create_pattern",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",

@@ -96,6 +96,7 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
                 create_body=lambda *_args: None,
                 create_pad=lambda *_args: None,
                 create_pocket=lambda *_args: None,
+                create_pattern=lambda *_args: None,
                 create_revolution=lambda *_args: None,
             ),
             "sheets": types.SimpleNamespace(

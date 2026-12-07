@@ -72,6 +72,7 @@ from rpc_server.part_design import (
     create_body as _create_body,
     create_pad as _create_pad,
     create_pocket as _create_pocket,
+    create_pattern as _create_pattern,
     create_revolution as _create_revolution,
 )
 from rpc_server.assemblies import (
@@ -1057,6 +1058,24 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def create_pattern(
+        self, doc_name: str, body_name: str, pattern_type: str, originals: list[Any],
+        direction: Any = None, axis: Any = None, length: float | None = None,
+        angle: float | None = None, occurrences: int = 2, reversed: bool = False,
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """Repeat Body features as a linear or polar pattern."""
+        self._require_method("create_pattern")
+        res = self._dispatch_gui(
+            lambda: self._create_pattern_gui(
+                doc_name, body_name, pattern_type, originals, direction, axis,
+                length, angle, occurrences, reversed, name),
+            operation_name="create_pattern",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def measure_distance(
         self, doc_name: str, object1: str, object2: str,
     ) -> dict[str, Any]:
@@ -1525,6 +1544,20 @@ class FreeCADRPC:
         self._policy.require_document(doc)
         return _create_revolution(
             doc, body_name, profile, axis_name, angle, reversed, midplane, name)
+
+    def _create_pattern_gui(
+        self, doc_name: str, body_name: str, pattern_type: str, originals: list[Any],
+        direction: Any, axis: Any, length: float | None, angle: float | None,
+        occurrences: int, reversed: bool, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_pattern(
+            doc, body_name, pattern_type, originals, direction, axis, length,
+            angle, occurrences, reversed, name)
 
     def _measure_distance_gui(
         self, doc_name: str, object1: str, object2: str,

@@ -350,6 +350,16 @@ class FreeCADConnection:
         return self._call("create_revolution", doc_name, body_name, profile,
                           axis_name, angle, reversed, midplane, name)
 
+    def create_pattern(
+        self, doc_name: str, body_name: str, pattern_type: str, originals: list[Any],
+        direction: Any = None, axis: Any = None, length: float | None = None,
+        angle: float | None = None, occurrences: int = 2, reversed: bool = False,
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_pattern", doc_name, body_name, pattern_type,
+                          originals, direction, axis, length, angle, occurrences,
+                          reversed, name)
+
     def measure_distance(
         self, doc_name: str, object1: str, object2: str,
     ) -> dict[str, Any]:
