@@ -194,3 +194,9 @@ def test_native_dxf_import() -> None:
     reply = _run_addon_scenario("dxf_import_scenario.py", 60)
     assert reply["success"], reply
     assert "NATIVE_DXF_IMPORT_OK" in reply["output"], reply
+
+
+def test_native_patterns() -> None:
+    reply = _run_addon_scenario("patterns_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_PATTERNS_OK" in reply["output"], reply

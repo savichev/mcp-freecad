@@ -98,6 +98,32 @@ def test_create_revolution_dispatches_to_module(rpc_module, monkeypatch) -> None
     assert captured["axis_name"] == "V_Axis" and captured["angle"] == 360.0
 
 
+def test_create_pattern_dispatches_to_module(rpc_module, monkeypatch) -> None:
+    captured = {}
+
+    def fake(doc, body_name, pattern_type, originals, direction, axis,
+             length, angle, occurrences, reversed_, name):
+        captured.update(body=body_name, pattern_type=pattern_type,
+                        originals=originals, direction=direction,
+                        occurrences=occurrences)
+        return {"success": True, "feature_name": "LinearPattern",
+                "type_id": "PartDesign::LinearPattern", "body_name": body_name,
+                "pattern_type": pattern_type, "originals": originals,
+                "occurrences": occurrences, "length": length,
+                "mutation_outcome": "completed"}
+
+    monkeypatch.setattr(rpc_module, "_create_pattern", fake)
+    _install_document(rpc_module)
+    rpc = rpc_module.FreeCADRPC()
+    result = rpc.create_pattern(
+        "Doc", "Body", "linear", ["Boss"],
+        direction={"object": "BossSketch", "subelement": "H_Axis"},
+        length=20.0, occurrences=3)
+    assert result["success"] is True and result["feature_name"] == "LinearPattern"
+    assert captured["pattern_type"] == "linear" and captured["occurrences"] == 3
+    assert captured["direction"] == {"object": "BossSketch", "subelement": "H_Axis"}
+
+
 def test_measure_distance_dispatches_to_module(rpc_module, monkeypatch) -> None:
     captured = {}
 
@@ -134,7 +160,8 @@ def test_measure_angle_dispatches_to_module(rpc_module, monkeypatch) -> None:
 
 
 def test_access_policy_classifies_protocol11_methods(rpc_module) -> None:
-    blocked = {"create_body", "create_pad", "create_pocket", "create_revolution"}
+    blocked = {"create_body", "create_pad", "create_pocket", "create_revolution",
+               "create_pattern"}
     scoped = {"measure_distance", "measure_angle"}
     assert blocked <= rpc_module.BLOCKED_METHODS
     assert scoped <= rpc_module.SCOPED_METHODS
@@ -147,6 +174,7 @@ def test_access_policy_classifies_protocol11_methods(rpc_module) -> None:
     ("create_pad", ["Doc", "Body", "Sketch", 10.0]),
     ("create_pocket", ["Doc", "Body", "Sketch", 5.0]),
     ("create_revolution", ["Doc", "Body", "Sketch"]),
+    ("create_pattern", ["Doc", "Body", "linear", ["Boss"]]),
 ])
 def test_restricted_blocks_protocol11_part_design_methods(rpc_module, method, args) -> None:
     rpc = rpc_module.FreeCADRPC({"restricted_mode": True})

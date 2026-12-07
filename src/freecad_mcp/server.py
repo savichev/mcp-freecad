@@ -44,6 +44,7 @@ from .operations import (
     create_link_operation,
     create_object_operation,
     create_pad_operation,
+    create_pattern_operation,
     create_pocket_operation,
     create_revolution_operation,
     create_sketch_operation,
@@ -164,6 +165,7 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 11: Part Design bodies and features are complex parametric
     # modelling; distance/angle measurement stays scoped (read-only).
     "create_body", "create_pad", "create_pocket", "create_revolution",
+    "create_pattern",
     # Protocol 12 (node pool): node management and task submission are
     # owner-level operations (submit runs arbitrary code), hidden in restricted
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
@@ -2212,6 +2214,72 @@ def create_revolution(
         angle,
         reversed,
         midplane,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def create_pattern(
+    ctx: Context,
+    doc_name: str,
+    body_name: str,
+    pattern_type: Literal["linear", "polar"],
+    originals: list[str],
+    direction: dict[str, Any] | None = None,
+    axis: dict[str, Any] | None = None,
+    length: float | None = None,
+    angle: float | None = None,
+    occurrences: int = 2,
+    reversed: bool = False,
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Repeat body features as a linear or polar pattern.
+
+    ``originals`` names the existing features inside ``body_name`` to repeat
+    (e.g. a boss or a hole). A linear pattern needs ``direction`` -- a
+    ``{"object": sketch, "subelement": "H_Axis"/"V_Axis"/"EdgeN"}`` reference --
+    and a positive ``length`` (total span; spacing is ``length /
+    (occurrences - 1)``). A polar pattern needs ``axis`` -- a
+    ``{"object": ..., "subelement": ...}`` reference, e.g. a sketch ``N_Axis`` --
+    and an ``angle`` in (0, 360]. ``occurrences`` is the total count (>= 2,
+    including the original). The pattern is chained into the body from its
+    current Tip; features that sit on the base solid keep it a single solid.
+
+    Args:
+        doc_name: The document containing the body.
+        body_name: The PartDesign::Body that owns the pattern.
+        pattern_type: "linear" or "polar".
+        originals: Feature names inside the body to repeat.
+        direction: Linear only -- {"object", "subelement"} direction reference.
+        axis: Polar only -- {"object", "subelement"} rotation axis reference.
+        length: Linear only -- total span (positive).
+        angle: Polar only -- sweep angle in degrees, in (0, 360].
+        occurrences: Total count, including the original (>= 2).
+        reversed: Reverse the pattern direction (default False).
+        name: Optional name for the pattern feature.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the pattern name, plus a screenshot.
+    """
+    return create_pattern_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        body_name,
+        pattern_type,
+        originals,
+        direction,
+        axis,
+        length,
+        angle,
+        occurrences,
+        reversed,
         name,
         include_screenshot,
         view_name,

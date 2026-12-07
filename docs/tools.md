@@ -25,6 +25,7 @@
 | `create_pad` | Extrude a body profile sketch into a solid. |
 | `create_pocket` | Cut a body profile sketch out of the existing solid. |
 | `create_revolution` | Revolve a body profile sketch around a sketch axis. |
+| `create_pattern` | Repeat body features as a linear or polar pattern. |
 | `edit_object` | Edit an object's properties. |
 | `delete_object` | Delete an object from a document. |
 | `get_objects` | Get all objects in a document. |
@@ -205,6 +206,16 @@ A feature chains onto the body automatically (`body.addObject` wires
 profile must sit off the axis and in a plane that contains it (for a torus,
 rotate the sketch so its plane holds the axis). `angle` is the sweep in
 degrees, in (0, 360].
+
+`create_pattern` repeats existing body features as a `PartDesign::LinearPattern`
+or `PartDesign::PolarPattern`. `originals` names the features to repeat (they
+must live in the body); `occurrences` is the total count including the original
+(>= 2). A linear pattern takes `direction` -- a `{"object": sketch,
+"subelement": "H_Axis"/"V_Axis"/"EdgeN"}` reference -- and a positive `length`
+(the total span; spacing is `length / (occurrences - 1)`). A polar pattern takes
+`axis` -- the same kind of reference, e.g. a sketch `N_Axis` -- and an `angle`
+in (0, 360]. The pattern chains from the body's current Tip; features that sit
+on the base solid keep it a single solid.
 
 ## Sketches
 

@@ -1138,6 +1138,42 @@ def create_revolution_operation(
         return error_response(f"Failed to create revolution: {str(e)}")
 
 
+def create_pattern_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    body_name: str,
+    pattern_type: str,
+    originals: list[str],
+    direction: Any,
+    axis: Any,
+    length: float | None,
+    angle: float | None,
+    occurrences: int,
+    reversed: bool,
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_pattern(doc_name, body_name, pattern_type, originals,
+                                     direction, axis, length, angle, occurrences,
+                                     reversed, name)
+        detail = (f"length {res['length']}" if "length" in res
+                  else f"angle {res['angle']} deg")
+        response = text_response(
+            f"Created {res['pattern_type']} pattern '{res['feature_name']}' on body "
+            f"'{res['body_name']}' ({len(res['originals'])} original(s), "
+            f"{res['occurrences']} occurrences, {detail})."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create pattern: {str(e)}")
+        return error_response(f"Failed to create pattern: {str(e)}")
+
+
 def measure_distance_operation(
     freecad: FreeCADConnection,
     doc_name: str,

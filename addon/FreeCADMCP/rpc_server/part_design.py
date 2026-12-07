@@ -220,3 +220,140 @@ def create_revolution(
         f"'{body.Name}' via RPC.\n"
     )
     return result
+
+
+#: Pattern kinds ``create_pattern`` builds.
+_PATTERN_TYPES = ("linear", "polar")
+
+
+def _resolve_body_member(doc: Any, body: Any, name: Any, field: str) -> Any:
+    """Resolve an object by name and require it to live inside the Body."""
+    if not isinstance(name, str) or not name:
+        raise ValueError(f"{field} must be a non-empty object name, got {name!r}")
+    obj = doc.getObject(name)
+    if obj is None:
+        raise ValueError(f"{field} object '{name}' not found in document '{doc.Name}'.")
+    if obj.Name not in [member.Name for member in body.Group]:
+        raise ValueError(
+            f"{field} object '{name}' is not inside Body '{body.Name}'; Part Design "
+            "features and the sketches/axes they reference must belong to the Body."
+        )
+    return obj
+
+
+def _resolve_linksub(doc: Any, body: Any, ref: Any, field: str) -> tuple[Any, list[str]]:
+    """Resolve a ``{object, subelement}`` reference to a (obj, [sub]) LinkSub.
+
+    Used for a pattern's direction (linear) or axis (polar); both point at a
+    sketch edge or axis inside the Body, e.g. ``{"object": "BossSketch",
+    "subelement": "H_Axis"}``.
+    """
+    if not isinstance(ref, dict):
+        raise ValueError(
+            f"{field} must be an object with 'object' and 'subelement' keys, got {ref!r}")
+    sub = ref.get("subelement")
+    if not isinstance(sub, str) or not sub:
+        raise ValueError(f"{field}.subelement must be a non-empty string, got {sub!r}")
+    obj = _resolve_body_member(doc, body, ref.get("object"), f"{field}.object")
+    return (obj, [sub])
+
+
+def create_pattern(
+    doc: Any, body_name: Any, pattern_type: Any, originals: Any,
+    direction: Any = None, axis: Any = None, length: Any = None, angle: Any = None,
+    occurrences: Any = 2, reversed_: Any = False, name: Any = None,
+) -> dict[str, Any]:
+    """Repeat Body features as a ``PartDesign::LinearPattern`` or ``PolarPattern``.
+
+    ``originals`` names the existing features inside ``body_name`` to repeat.
+    A linear pattern needs ``direction`` (a ``{object, subelement}`` reference to
+    a sketch edge/axis, e.g. ``H_Axis``) and a positive ``length`` (the total
+    span; spacing is ``length / (occurrences - 1)``). A polar pattern needs
+    ``axis`` (a ``{object, subelement}`` reference, e.g. a sketch ``N_Axis``)
+    and an ``angle`` in (0, 360]. ``occurrences`` is the total count (>= 2),
+    including the original. The pattern is added into the Body, so it chains
+    from the current Tip; patterned features that sit on the base solid keep it
+    a single solid.
+    """
+    import FreeCAD
+    from rpc_server.transaction import run_transaction
+
+    if not isinstance(pattern_type, str):
+        raise ValueError(f"pattern_type must be a string, got {pattern_type!r}")
+    pattern_type = pattern_type.strip().lower()
+    if pattern_type not in _PATTERN_TYPES:
+        raise ValueError(
+            f"pattern_type must be one of: {', '.join(_PATTERN_TYPES)}; "
+            f"got {pattern_type!r}")
+
+    body = _resolve_body(doc, body_name)
+
+    if not isinstance(originals, (list, tuple)) or not originals:
+        raise ValueError("originals must be a non-empty list of feature names")
+    original_objs = [_resolve_body_member(doc, body, item, "originals")
+                     for item in originals]
+
+    if isinstance(occurrences, bool) or not isinstance(occurrences, int) \
+            or occurrences < 2:
+        raise ValueError(f"occurrences must be an integer >= 2, got {occurrences!r}")
+
+    dir_link = None
+    axis_link = None
+    if pattern_type == "linear":
+        if direction is None:
+            raise ValueError("linear patterns require 'direction' ({object, subelement})")
+        dir_link = _resolve_linksub(doc, body, direction, "direction")
+        length = _positive_number(length, "length")
+    else:
+        if axis is None:
+            raise ValueError("polar patterns require 'axis' ({object, subelement})")
+        axis_link = _resolve_linksub(doc, body, axis, "axis")
+        if isinstance(angle, bool) or not isinstance(angle, (int, float)):
+            raise ValueError(f"angle must be a number of degrees, got {angle!r}")
+        angle = float(angle)
+        if not math.isfinite(angle) or not 0 < angle <= 360:
+            raise ValueError(
+                f"angle must be a number of degrees in (0, 360], got {angle!r}")
+
+    def build() -> dict[str, Any]:
+        type_id = ("PartDesign::LinearPattern" if pattern_type == "linear"
+                   else "PartDesign::PolarPattern")
+        feat = doc.addObject(
+            type_id,
+            name if isinstance(name, str) and name
+            else f"{body.Name}_{pattern_type.capitalize()}Pattern",
+        )
+        feat.Originals = original_objs
+        if pattern_type == "linear":
+            feat.Direction = dir_link
+            feat.Length = length
+        else:
+            feat.Axis = axis_link
+            feat.Angle = angle
+        feat.Occurrences = occurrences
+        feat.Reversed = bool(reversed_)
+        # Adds the pattern to the Body and chains it from the current Tip.
+        body.addObject(feat)
+        payload: dict[str, Any] = {
+            "success": True,
+            "feature_name": feat.Name,
+            "type_id": feat.TypeId,
+            "body_name": body.Name,
+            "pattern_type": pattern_type,
+            "originals": [obj.Name for obj in original_objs],
+            "occurrences": occurrences,
+            "reversed": bool(reversed_),
+            "mutation_outcome": "completed",
+        }
+        if pattern_type == "linear":
+            payload["length"] = length
+        else:
+            payload["angle"] = angle
+        return payload
+
+    result = run_transaction(doc, f"Create {pattern_type} pattern on {body.Name}", build)
+    FreeCAD.Console.PrintMessage(
+        f"PartDesign {pattern_type} pattern '{result['feature_name']}' added to "
+        f"Body '{body.Name}' via RPC.\n"
+    )
+    return result

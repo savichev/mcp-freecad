@@ -20,7 +20,8 @@ from typing import Any
 # Protocol 10 adds boolean operations, fillet/chamfer edge treatments,
 # TechDraw section views and BOM spreadsheets.
 # Protocol 11 adds Part Design bodies/features and inter-object measurement.
-PROTOCOL_VERSION = 11
+# Protocol 12 adds the Part Design create_pattern method (linear/polar).
+PROTOCOL_VERSION = 12
 
 try:
     __version__ = version("freecad-mcp")
