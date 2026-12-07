@@ -1654,8 +1654,17 @@ class FreeCADRPC:
         return save_active_screenshot(save_path, view_name, width, height, focus_object)
 
 
-def start_rpc_server(port: int = 9875) -> str:
+def start_rpc_server(port: int | None = None) -> str:
     global rpc_server_thread, rpc_server_instance, _listener_state, _server_id, _applied_settings
+
+    # The port defaults to the FREECAD_MCP_RPC_PORT environment variable so that
+    # several FreeCAD instances on one host can each bind a distinct RPC port
+    # (the launcher forwards it per instance); without the variable it stays 9875.
+    if port is None:
+        try:
+            port = int(os.environ.get("FREECAD_MCP_RPC_PORT", "9875"))
+        except ValueError:
+            port = 9875
 
     if rpc_server_instance:
         if _listener_state == "stop_failed":

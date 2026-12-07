@@ -9,6 +9,19 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.7.1] - 2026-12-07
+
+### Fixed
+
+- The launcher no longer mistakes the MCP server process (`freecad-mcp`) for a running FreeCAD GUI: GUI detection is now scope-based (the GUI's own `{SCOPE_UNIT}.scope`), so the on-demand start is not wrongly suppressed when an MCP server process is visible. This also makes detection per-instance for multi-host launchers.
+
+### Added
+
+- Multi-instance support on one host: the addon reads its RPC port from the `FREECAD_MCP_RPC_PORT` environment variable (default 9875, unchanged when unset), and the launcher forwards that port to the GUI it starts — so several FreeCAD instances can bind distinct ports instead of colliding on 9875.
+- `install_addon.py --launcher` now also installs the multi-instance template unit `freecad-mcp-launcher@.service` (enabled per instance with `freecad-mcp-launcher@<N>.service` and a `~/.config/freecad-mcp/launcher-<N>.env` file).
+
+These complete the multi-node topology announced in 0.7.0; the RPC protocol version stays 11 (the addon's RPC methods are unchanged).
+
 ## [0.7.0] - 2026-12-07
 
 ### Added
