@@ -64,6 +64,7 @@ tool even when the addon is restricted.
 | Python, including async and headless | Disabled and hidden from MCP discovery |
 | FEM, parts library, reload | Disabled and hidden from MCP discovery |
 | Drawings, dimensions/annotations, section views, BOM, sketches, Part Design bodies/features, assemblies, links, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
+| Node pool management (`add_node`, `remove_node`, `benchmark_node`, `submit_pool_task`) | Disabled and hidden from MCP discovery; `list_nodes`/`pool_status`/`get_pool_task_status` stay visible and pool routing of the remaining tools is transparent |
 
 Dimensions and angles must be finite numbers with absolute value at most
 1,000,000; dimensions cannot be negative. Unit-expression strings, arbitrary

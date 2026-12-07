@@ -48,11 +48,19 @@ def _optional_screenshot(
         return None
 
 
-def create_document_operation(freecad: FreeCADConnection, name: str) -> ToolResponse:
+def create_document_operation(freecad: FreeCADConnection, name: str,
+                              on_created: Any = None) -> ToolResponse:
     try:
         res = freecad.create_document(name)
         if res["success"]:
-            return text_response(f"Document '{res['document_name']}' created successfully")
+            actual_name = res["document_name"]
+            if on_created is not None:
+                # Pool affinity bookkeeping; never let it fail the creation.
+                try:
+                    on_created(actual_name)
+                except Exception:
+                    logger.exception("on_created hook failed for document '%s'", actual_name)
+            return text_response(f"Document '{actual_name}' created successfully")
         return _failure(f"Failed to create document: {res['error']}", res)
     except Exception as e:
         logger.error(f"Failed to create document: {str(e)}")

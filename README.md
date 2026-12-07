@@ -106,6 +106,7 @@ over stdio and the no-token variant — [docs/docker.md](docs/docker.md).
 | [Restricted mode](docs/restricted-mode.md) | Opt-in typed CAD operations, document scope, and disabled Python tools |
 | [Docker](docs/docker.md) | Running the MCP server in a container, client setup, networking |
 | [Tools](docs/tools.md) | Available tools, screenshots, FEM analysis, drawings, measurements, files, spreadsheets |
+| [Node pool](docs/node-pool.md) | Drive several FreeCAD nodes from one server: routing, benchmarks, async tasks |
 | [Code execution](docs/execution.md) | GUI execution, background jobs, headless scripts, timeout troubleshooting |
 | [Demos and examples](docs/examples.md) | Design demos, FEM example, ADK and LangChain integrations |
 | [Руководство на русском](README.ru.md) | Полная пользовательская документация на русском языке |
