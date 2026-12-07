@@ -65,7 +65,14 @@ def apply_appearance(
         view.ShapeColor = _parse_color(color, "color")
         changed.append("ShapeColor")
     if transparency is not None:
-        view.Transparency = parse_transparency(transparency)
+        value = parse_transparency(transparency)
+        try:
+            view.Transparency = value
+        except TypeError:
+            # Some FreeCAD builds keep ViewObject.Transparency integer-typed
+            # and reject a float (1.1 daily raises "type must be int, dict or
+            # tuple, not float"); fall back to the nearest whole percent.
+            view.Transparency = int(round(value))
         changed.append("Transparency")
     if line_color is not None:
         view.LineColor = _parse_color(line_color, "line_color")
