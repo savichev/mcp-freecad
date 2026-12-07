@@ -9,12 +9,23 @@
 | `create_document` | Create a new FreeCAD document. |
 | `list_documents` | List open documents. |
 | `reload_document` | Close and reopen a saved document to pick up external file changes, such as results from a headless script. |
+| `save_document` | Write an open document back to its file. |
+| `save_document_as` | Save an open document under a new file name. |
+| `close_document` | Close an open document (unsaved changes are lost). |
 | `create_object` | Create an object in a document. |
 | `edit_object` | Edit an object's properties. |
 | `delete_object` | Delete an object from a document. |
 | `get_objects` | Get all objects in a document. |
 | `get_object` | Get one object in a document. |
 | `get_view` | Get a screenshot of the active view. |
+| `get_mass_properties` | Measure shapes: volume, area, centre of mass, inertia, bounding box, optional pairwise interference. |
+| `create_drawing_page` | Create a TechDraw drawing page with projected views of existing objects. |
+| `export_drawing` | Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine. |
+| `import_file` | Import STEP/IGES/BREP/STL/OBJ/3MF/PLY files into a document. |
+| `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
+| `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
+| `set_spreadsheet` | Write spreadsheet cells, values or `=` formulas. |
+| `set_expression` | Bind an object property to a FreeCAD expression (parametric design). |
 | `execute_code` | Execute Python code on FreeCAD's GUI thread. |
 | `execute_code_async` | Start a background computation and return its job ID; use `commit()` for document and view access. |
 | `get_async_status` | Get background job state and failure tracebacks without using the GUI thread. |
@@ -88,6 +99,68 @@ See [`examples/cantilever_fem.py`](../examples/cantilever_fem.py) for an end-to-
 example, including geometry, material, mesh, constraints, and an analytical
 comparison. For long analyses, configure the client to allow the
 [queue and execution timeout budgets](execution.md#gui-dispatch-timeouts).
+
+## Drawings (TechDraw)
+
+`create_drawing_page` builds a `TechDraw::DrawPage` with a drawing template and
+one `TechDraw::DrawViewPart` per requested view, projected from the shapes of
+existing objects. Each view entry accepts `object_name` (required),
+`direction`/`x_direction` (projection vectors as `{x, y, z}` or `[x, y, z]`),
+`x`/`y` (page position in mm), `scale`, `rotation` (degrees) and `caption`.
+`template` names a TechDraw template file; when omitted, the first installed
+template in alphabetical order is used and its name is reported. Creation runs
+in one transaction: a failed page build is rolled back and partial objects are
+removed.
+
+`export_drawing` writes the page to DXF (`TechDraw.writeDXFPage`, works
+headless too), SVG or PDF (both need the GUI process). The file is written on
+the **FreeCAD machine**; the reply reports the absolute path and size. Relative
+paths anchor at the directory of the document's saved file; an unsaved document
+needs an absolute path. Omit `path` to write into a temporary file and get its
+path back.
+
+## Measurements
+
+`get_mass_properties` reports per-object volume, area, centre of mass, bounding
+box, validity/closure flags, solid/face/edge/vertex counts and the 3x3 matrix of
+inertia for every object with a Shape (or a selected subset). Mass itself needs
+a material density, which documents do not carry by default; derive it as
+volume x density. With `check_interference: true` every pair of measured shapes
+is checked for overlap and interfering pairs are reported with their shared
+volume and minimum distance — the check is O(n^2), so keep the selection small.
+
+## File import and export
+
+`import_file` reads STEP (.step/.stp), IGES (.iges/.igs), BREP (.brep), STL
+(.stl), OBJ (.obj), 3MF (.3mf) or PLY (.ply) from the FreeCAD machine into an
+open document; CAD formats import as Part objects, mesh formats as Mesh
+objects. `export_objects` writes selected objects back to a file of the same
+families: STEP/IGES/BREP require Part shapes; STL/OBJ/3MF accept Mesh objects
+and also mesh Part shapes automatically (linear deflection 0.1 mm). `format`
+overrides the extension inferred from the path. Both tools report the file
+path and size; the files live on the FreeCAD machine, not on the MCP client.
+
+## Spreadsheets and expressions
+
+`get_spreadsheet` returns every used cell with its evaluated value (formula
+cells report their result), the stored formula text and the cell alias.
+`set_spreadsheet` writes a `{address_or_alias: value}` mapping; values starting
+with `=` are stored as formulas, and the reply reports the evaluated value of
+every updated cell.
+
+`set_expression` binds an object property through FreeCAD's expression engine
+so it recomputes when its references change — a spreadsheet cell alias can be
+used as a plain name (`"width / 2"`), or qualified with the object name
+(`"Sheet.width / 2"`); properties of other objects are referenced by name
+(`"Box.Length"`). An empty expression clears the binding.
+
+## Document lifecycle
+
+`save_document` writes a document back to its existing file; `save_document_as`
+saves it under a new name (existing files are overwritten without asking);
+`close_document` closes it — unsaved changes are lost, there is no confirmation
+dialog over RPC, so save first when the work must be kept. `reload_document`
+(the existing tool) re-reads a file changed outside the GUI process.
 
 ## Property and error contracts
 
