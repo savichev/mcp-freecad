@@ -1,0 +1,14 @@
+[Unit]
+Description=FreeCAD MCP launcher: start FreeCAD GUI on demand, proxy :9876 -> :9875
+Documentation=file://%h/.local/bin/freecad-mcp-launcher.py
+
+[Service]
+Type=simple
+# DISPLAY is needed so the launcher can start the GUI in the user's X session.
+Environment=DISPLAY=:0
+ExecStart=/usr/bin/python3 %h/.local/bin/freecad-mcp-launcher.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target
