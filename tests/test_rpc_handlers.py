@@ -64,6 +64,16 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
             "drawings": types.SimpleNamespace(
                 create_page=lambda *_args: None,
                 export_page=lambda *_args: None,
+                add_dimension=lambda *_args: None,
+                add_annotation=lambda *_args: None,
+            ),
+            "sketches": types.SimpleNamespace(
+                create_sketch=lambda *_args: None,
+            ),
+            "assemblies": types.SimpleNamespace(
+                create_assembly=lambda *_args: None,
+                create_link=lambda *_args: None,
+                set_placement=lambda *_args: None,
             ),
             "file_transfer": types.SimpleNamespace(
                 import_into=lambda *_args: None,

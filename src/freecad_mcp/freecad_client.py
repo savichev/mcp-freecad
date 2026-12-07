@@ -251,6 +251,45 @@ class FreeCADConnection:
         return self._call("set_appearance", doc_name, obj_name, color, transparency,
                           line_color, line_width)
 
+    def add_drawing_dimension(
+        self, doc_name: str, page_name: str, view_name: str, dim_type: str,
+        references: list[str], format_spec: str | None = None,
+        arbitrary: bool | None = None, x: float | None = None, y: float | None = None,
+    ) -> dict[str, Any]:
+        return self._call("add_drawing_dimension", doc_name, page_name, view_name,
+                          dim_type, references, format_spec, arbitrary, x, y)
+
+    def add_drawing_annotation(
+        self, doc_name: str, page_name: str, text: Any,
+        x: float | None = None, y: float | None = None, text_size: float | None = None,
+    ) -> dict[str, Any]:
+        return self._call("add_drawing_annotation", doc_name, page_name, text,
+                          x, y, text_size)
+
+    def create_sketch(
+        self, doc_name: str, name: str, geometry: list[Any],
+        constraints: list[Any] | None = None, attachment: Any = None,
+    ) -> dict[str, Any]:
+        return self._call("create_sketch", doc_name, name, geometry, constraints, attachment)
+
+    def create_assembly(
+        self, doc_name: str, name: str, members: list[Any] | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_assembly", doc_name, name, members)
+
+    def create_link(
+        self, doc_name: str, name: str, linked_object: str,
+        position: Any = None, rotation: Any = None, scale: float | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_link", doc_name, name, linked_object,
+                          position, rotation, scale)
+
+    def set_placement(
+        self, doc_name: str, obj_name: str,
+        position: Any = None, rotation: Any = None,
+    ) -> dict[str, Any]:
+        return self._call("set_placement", doc_name, obj_name, position, rotation)
+
     def insert_part_from_library(self, relative_path: str) -> dict[str, Any]:
         return self._call("insert_part_from_library", relative_path)
 

@@ -703,3 +703,169 @@ def set_appearance_operation(
     except Exception as e:
         logger.error(f"Failed to set appearance: {str(e)}")
         return error_response(f"Failed to set appearance: {str(e)}")
+
+
+def add_drawing_dimension_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    view_name: str,
+    dim_type: str,
+    references: list[str],
+    format_spec: str | None,
+    arbitrary: bool | None,
+    x: float | None,
+    y: float | None,
+) -> ToolResponse:
+    # Text-only: the dimension lives on a 2D drawing page, so a 3D viewport
+    # screenshot would not show it. The value renders in DXF/SVG/PDF export.
+    try:
+        res = freecad.add_drawing_dimension(
+            doc_name, page_name, view_name, dim_type, references,
+            format_spec, arbitrary, x, y,
+        )
+        if not res.get("success"):
+            return _failure(f"Failed to add dimension: {res.get('error')}", res)
+        return text_response(
+            f"Added {res['type']} dimension '{res['dimension_name']}' to view "
+            f"'{res['view_name']}' on page '{res['page_name']}'."
+        )
+    except Exception as e:
+        logger.error(f"Failed to add drawing dimension: {str(e)}")
+        return error_response(f"Failed to add drawing dimension: {str(e)}")
+
+
+def add_drawing_annotation_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    text: Any,
+    x: float | None,
+    y: float | None,
+    text_size: float | None,
+) -> ToolResponse:
+    # Text-only: annotations live on a 2D drawing page (see above).
+    try:
+        res = freecad.add_drawing_annotation(doc_name, page_name, text, x, y, text_size)
+        if not res.get("success"):
+            return _failure(f"Failed to add annotation: {res.get('error')}", res)
+        names = ", ".join(res.get("annotation_names", []))
+        return text_response(
+            f"Added {len(res.get('annotation_names', []))} annotation(s) to page "
+            f"'{res['page_name']}': {names}."
+        )
+    except Exception as e:
+        logger.error(f"Failed to add drawing annotation: {str(e)}")
+        return error_response(f"Failed to add drawing annotation: {str(e)}")
+
+
+def create_sketch_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    name: str,
+    geometry: list[Any],
+    constraints: list[Any] | None,
+    attachment: Any,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_sketch(doc_name, name, geometry, constraints, attachment)
+        if not res.get("success"):
+            return _failure(f"Failed to create sketch: {res.get('error')}", res)
+        message = (
+            f"Created sketch '{res['sketch_name']}' ({res['geometry_count']} geometries, "
+            f"{res['constraint_count']} constraints, DoF {res['dof']}, "
+            f"fully constrained: {res['fully_constrained']})."
+        )
+        if res.get("warning"):
+            message = f"{message} Warning: {res['warning']}"
+        response = text_response(message)
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create sketch: {str(e)}")
+        return error_response(f"Failed to create sketch: {str(e)}")
+
+
+def create_assembly_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    name: str,
+    members: list[Any] | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_assembly(doc_name, name, members)
+        if not res.get("success"):
+            return _failure(f"Failed to create assembly: {res.get('error')}", res)
+        response = text_response(
+            f"Created assembly '{res['assembly_name']}' with "
+            f"{len(res.get('members', []))} member(s)."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create assembly: {str(e)}")
+        return error_response(f"Failed to create assembly: {str(e)}")
+
+
+def create_link_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    name: str,
+    linked_object: str,
+    position: Any,
+    rotation: Any,
+    scale: float | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_link(doc_name, name, linked_object, position, rotation, scale)
+        if not res.get("success"):
+            return _failure(f"Failed to create link: {res.get('error')}", res)
+        response = text_response(
+            f"Created link '{res['link_name']}' -> '{res['linked_object']}'."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to create link: {str(e)}")
+        return error_response(f"Failed to create link: {str(e)}")
+
+
+def set_placement_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    obj_name: str,
+    position: Any,
+    rotation: Any,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.set_placement(doc_name, obj_name, position, rotation)
+        if not res.get("success"):
+            return _failure(f"Failed to set placement: {res.get('error')}", res)
+        placement = res.get("placement", {})
+        base = placement.get("base", [])
+        angle = placement.get("rotation_angle_deg", 0)
+        response = text_response(
+            f"Set placement of '{res['object']}': base {tuple(round(c, 3) for c in base)}, "
+            f"rotation {round(angle, 3)} deg."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to set placement: {str(e)}")
+        return error_response(f"Failed to set placement: {str(e)}")

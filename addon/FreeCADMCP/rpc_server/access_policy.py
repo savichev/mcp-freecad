@@ -27,6 +27,10 @@ BLOCKED_METHODS = {
     # Draft arrays create Part::FeaturePython objects (with a Proxy), which the
     # restricted-mode primitive-only invariant does not allow downstream.
     "create_array",
+    # Protocol 9: drawing dimensions/annotations, Sketcher sketches and assembly
+    # containers/links all introduce non-primitive or advanced parametric objects.
+    "add_drawing_dimension", "add_drawing_annotation",
+    "create_sketch", "create_assembly", "create_link",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
@@ -36,6 +40,8 @@ SCOPED_METHODS = {
     "get_mass_properties", "save_document", "close_document",
     # Search and appearance are safe scoped operations (no new geometry, no code).
     "find_objects", "set_appearance",
+    # Placement only moves/turns an existing in-scope object, like edit_object.
+    "set_placement",
 }
 
 

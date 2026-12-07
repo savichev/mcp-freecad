@@ -14,6 +14,10 @@
 | `close_document` | Close an open document (unsaved changes are lost). |
 | `create_object` | Create an object in a document. |
 | `create_array` | Create a linear or polar Draft array from an existing object. |
+| `create_sketch` | Create a 2D Sketcher sketch from a declarative geometry/constraint spec. |
+| `create_assembly` | Create an App::Part assembly container, optionally grouping existing objects. |
+| `create_link` | Create an App::Link placed copy of an existing object. |
+| `set_placement` | Set an object's placement (position and/or rotation). |
 | `edit_object` | Edit an object's properties. |
 | `delete_object` | Delete an object from a document. |
 | `get_objects` | Get all objects in a document. |
@@ -24,6 +28,8 @@
 | `get_mass_properties` | Measure shapes: volume, area, centre of mass, inertia, bounding box, optional pairwise interference. |
 | `create_drawing_page` | Create a TechDraw drawing page with projected views of existing objects. |
 | `export_drawing` | Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine. |
+| `add_drawing_dimension` | Add a dimension (distance/radius/diameter/angle) to a TechDraw view. |
+| `add_drawing_annotation` | Add note/label annotations to a TechDraw page (multi-line splits per line). |
 | `import_file` | Import STEP/IGES/BREP/STL/OBJ/3MF/PLY files into a document. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -122,6 +128,55 @@ the **FreeCAD machine**; the reply reports the absolute path and size. Relative
 paths anchor at the directory of the document's saved file; an unsaved document
 needs an absolute path. Omit `path` to write into a temporary file and get its
 path back.
+
+`add_drawing_dimension` adds a `TechDraw::DrawViewDimension` to a view. Name
+the view sub-elements to measure in `references` (for example
+`["Vertex0", "Vertex2"]` for a distance, `["Edge0"]` for a radius); the count
+must match what `dim_type` measures (Distance/DistanceX/DistanceY/DistanceZ and
+Angle take two, Radius and Diameter take one). `format_spec` sets the text
+format (for example `"%.1f mm"`), `arbitrary` displays it literally instead of
+the measured value, and `x`/`y` position the text. The measured value renders
+on the page and in exports; it is not returned.
+
+`add_drawing_annotation` adds note/label annotations. `text` may be a string or
+a list of lines; multi-line text becomes one annotation per line, because DXF
+export keeps only the first line of a multi-line annotation. With `y` set,
+multiple lines stack downwards.
+
+## Sketches
+
+`create_sketch` builds a `Sketcher::SketchObject` from a declarative spec in one
+transaction. Each `geometry` entry has a `type`:
+
+- `{"type": "line", "start": [x, y], "end": [x, y]}`
+- `{"type": "circle", "center": [x, y], "radius": r}`
+- `{"type": "arc", "center": [x, y], "radius": r, "start_angle": a0, "end_angle": a1}`
+  (angles in degrees, counter-clockwise).
+
+Each `constraints` entry binds geometries by index (`geo`/`geo1`/`geo2`, where
+`-1` is the sketch origin) and point position (`pos`/`pos1`/`pos2`: 1 start,
+2 end, 3 centre): `coincident {geo1, pos1, geo2, pos2}`, `horizontal`/`vertical
+{geo}`, `parallel`/`perpendicular`/`equal {geo1, geo2}`, `tangent {geo1, geo2}`
+(optionally with `pos1`/`pos2`), `distance`/`distanceX`/`distanceY`
+(`{geo, pos1, pos2, value}` for two points on one geometry or
+`{geo1, pos1, geo2, pos2, value}` for two geometries), and `radius`/`diameter
+{geo, value}`. The reply reports the solver status, the degrees of freedom and
+whether the sketch is fully constrained; a non-zero solver status carries a
+warning about redundant or conflicting constraints. An optional `attachment`
+(`{"object": name, "subelement": "Face1" or "", "map_mode": "FlatFace"}`) maps
+the sketch onto a plane or face.
+
+## Assemblies and placements
+
+`create_assembly` creates an `App::Part` container; `members` names existing
+objects to move into it, resolved before anything is created so a bad name
+fails without leaving an empty assembly. `create_link` creates an `App::Link`
+placed copy of an object (the link tracks its source); `position` is
+`[x, y, z]`, `rotation` is `{"axis": [x, y, z], "angle": <degrees>}` and
+`scale` is a uniform positive factor. `set_placement` sets any object's
+Placement, keeping unspecified parts as they were, so it can move or turn an
+object without resetting the other; at least one of `position`/`rotation` is
+required and the reply reports the resulting placement.
 
 ## Measurements
 
