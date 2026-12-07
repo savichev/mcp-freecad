@@ -9,13 +9,14 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
-## [Unreleased]
+## [0.3.0] - 2026-12-07
 
 ### Added
 
 - `find_objects`: search for objects in a document by type, name, shape, or volume.
 - `create_array`: create linear and polar Draft arrays from an existing object, with an optional fuse into a single solid.
 - `set_appearance`: set an object's colour, transparency, line colour and line width (GUI only).
+- `set_appearance` falls back to an integer transparency value on FreeCAD builds whose ViewObject rejects a float (1.1 daily), instead of failing.
 
 ### Changed
 
