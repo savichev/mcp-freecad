@@ -23,7 +23,7 @@ RUN pip install --no-cache-dir /src && rm -rf /src
 
 # Метка образа: по ней видно, из какого репозитория собран образ, когда
 # контейнеров несколько.
-LABEL org.opencontainers.image.title="mcp-freecad-server"
+LABEL org.opencontainers.image.title="mcp-freecad"
 
 RUN useradd --create-home --uid 1000 mcp
 USER mcp
