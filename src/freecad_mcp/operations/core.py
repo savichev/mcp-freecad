@@ -458,6 +458,112 @@ def fem_mesh_operation(
         return error_response(f"Failed to generate FEM mesh: {str(e)}")
 
 
+def create_joint_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    name: str,
+    joint_type: str,
+    reference1: dict[str, Any],
+    reference2: dict[str, Any],
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.create_joint(
+            doc_name, name, joint_type, reference1, reference2, assembly_name,
+        )
+        if res.get("success"):
+            skip_screenshot = only_text_feedback or not include_screenshot
+            screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+            summary = (
+                f"Joint '{res['joint_name']}' ({res['joint_type']}) created in "
+                f"assembly '{res['assembly']}'."
+            )
+            response = json_response({"summary": summary, **res})
+            return add_screenshot_if_available(response, screenshot, skip_screenshot)
+        return ErrorResponse(json_response({
+            "summary": f"Joint creation failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to create joint: {str(e)}")
+        return error_response(f"Failed to create joint: {str(e)}")
+
+
+def ground_component_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    object_name: str,
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.ground_component(doc_name, object_name, assembly_name)
+        if res.get("success"):
+            skip_screenshot = only_text_feedback or not include_screenshot
+            screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+            summary = (
+                f"Component '{res['grounded_object']}' grounded in assembly "
+                f"'{res['assembly']}'."
+            )
+            response = json_response({"summary": summary, **res})
+            return add_screenshot_if_available(response, screenshot, skip_screenshot)
+        return ErrorResponse(json_response({
+            "summary": f"Grounding failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to ground component: {str(e)}")
+        return error_response(f"Failed to ground component: {str(e)}")
+
+
+def solve_assembly_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.solve_assembly(doc_name, assembly_name)
+        if res.get("success"):
+            skip_screenshot = only_text_feedback or not include_screenshot
+            screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+            summary = f"Assembly '{res['assembly']}' solved (status {res.get('solve_status')})."
+            response = json_response({"summary": summary, **res})
+            return add_screenshot_if_available(response, screenshot, skip_screenshot)
+        return ErrorResponse(json_response({
+            "summary": f"Assembly solve failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to solve assembly: {str(e)}")
+        return error_response(f"Failed to solve assembly: {str(e)}")
+
+
+def list_joints_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    assembly_name: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.list_joints(doc_name, assembly_name)
+        if res.get("success"):
+            return json_response(res)
+        return ErrorResponse(json_response({
+            "summary": f"Listing joints failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to list joints: {str(e)}")
+        return error_response(f"Failed to list joints: {str(e)}")
+
+
 def reload_document_operation(
     freecad: FreeCADConnection,
     doc_name: str,

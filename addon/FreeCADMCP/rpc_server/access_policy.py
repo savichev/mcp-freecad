@@ -52,6 +52,9 @@ BLOCKED_METHODS = {
     # Protocol 13: FEM mesh generation shells out to the external Gmsh binary
     # and creates analysis objects, blocked like the rest of the FEM family.
     "fem_mesh",
+    # Protocol 13: assembly joints are advanced solver-driven modelling; the
+    # solver moves parts, so creating, grounding and solving stay blocked.
+    "create_joint", "ground_component", "solve_assembly",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
@@ -69,6 +72,8 @@ SCOPED_METHODS = {
     # Protocol 11: inter-object measurement is read-only, like
     # get_mass_properties -- it never modifies geometry.
     "measure_distance", "measure_angle",
+    # Protocol 13: the assembly joint inventory is read-only, like find_objects.
+    "list_joints",
 }
 
 

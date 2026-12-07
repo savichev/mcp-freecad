@@ -17,6 +17,12 @@ from xmlrpc.client import Fault
 from rpc_server.commands import register_commands, schedule_toggle_sync
 from rpc_server.fem_executor import run_fem_analysis as _run_fem_analysis
 from rpc_server.fem_meshing import fem_mesh as _fem_mesh
+from rpc_server.assembly_joints import (
+    create_joint as _create_joint,
+    ground_component as _ground_component,
+    list_joints as _list_joints,
+    solve_assembly as _solve_assembly,
+)
 from rpc_server.gui_dispatch import (
     cleanup_waker,
     dispatch_to_gui,
@@ -403,6 +409,55 @@ class FreeCADRPC:
             return res
         return {"success": False, "error": str(res)}
 
+    def create_joint(self, doc_name: str, name: str, joint_type: str,
+                     reference1: Any, reference2: Any,
+                     assembly_name: str | None = None) -> dict[str, Any]:
+        """Create an assembly joint (Fixed/Revolute/...) between two references."""
+        self._require_method("create_joint")
+        res = self._dispatch_gui(
+            lambda: self._create_joint_gui(
+                doc_name, name, joint_type, reference1, reference2, assembly_name,
+            ),
+            operation_name="create_joint",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def ground_component(self, doc_name: str, object_name: str,
+                         assembly_name: str | None = None) -> dict[str, Any]:
+        """Fix one assembly component in place."""
+        self._require_method("ground_component")
+        res = self._dispatch_gui(
+            lambda: self._ground_component_gui(doc_name, object_name, assembly_name),
+            operation_name="ground_component",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def solve_assembly(self, doc_name: str, assembly_name: str | None = None) -> dict[str, Any]:
+        """Run the assembly solver so the joints are satisfied."""
+        self._require_method("solve_assembly")
+        res = self._dispatch_gui(
+            lambda: self._solve_assembly_gui(doc_name, assembly_name),
+            operation_name="solve_assembly",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def list_joints(self, doc_name: str, assembly_name: str | None = None) -> dict[str, Any]:
+        """Read-only inventory of the assembly's joints and grounded components."""
+        self._require_method("list_joints")
+        res = self._dispatch_gui(
+            lambda: self._list_joints_gui(doc_name, assembly_name),
+            operation_name="list_joints",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
     def execute_code_async(self, code: str) -> dict[str, Any]:
         """Start code execution in a background thread and return immediately.
 
@@ -746,6 +801,26 @@ class FreeCADRPC:
                       element_size: float | None, order: str,
                       analysis_name: str | None):
         return _fem_mesh(doc_name, mesh_name, target_name, element_size, order, analysis_name)
+
+    def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
+                          reference1: Any, reference2: Any,
+                          assembly_name: str | None):
+        return _create_joint(doc_name, name, joint_type, reference1, reference2, assembly_name)
+
+    def _ground_component_gui(self, doc_name: str, object_name: str,
+                              assembly_name: str | None):
+        return _ground_component(doc_name, object_name, assembly_name)
+
+    def _solve_assembly_gui(self, doc_name: str, assembly_name: str | None):
+        return _solve_assembly(doc_name, assembly_name)
+
+    def _list_joints_gui(self, doc_name: str, assembly_name: str | None):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _list_joints(doc_name, assembly_name)
 
     def _delete_object_gui(self, doc_name: str, obj_name: str):
         if self._policy.restricted:

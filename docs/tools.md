@@ -18,6 +18,10 @@
 | `create_assembly` | Create an App::Part assembly container, optionally grouping existing objects. |
 | `create_link` | Create an App::Link placed copy of an existing object. |
 | `set_placement` | Set an object's placement (position and/or rotation). |
+| `create_joint` | Create an assembly joint (Fixed/Revolute/...) between two object references. |
+| `ground_component` | Fix one assembly component in place. |
+| `solve_assembly` | Run the assembly solver so the joints are satisfied. |
+| `list_joints` | List the joints and grounded components of an assembly (read-only). |
 | `boolean_operation` | Combine, subtract or intersect solids into a new Part object. |
 | `fillet` | Round the edges of a solid. |
 | `chamfer` | Bevel the edges of a solid. |
@@ -261,6 +265,17 @@ placed copy of an object (the link tracks its source); `position` is
 Placement, keeping unspecified parts as they were, so it can move or turn an
 object without resetting the other; at least one of `position`/`rotation` is
 required and the reply reports the resulting placement.
+
+Assembly joints work with FreeCAD 1.1's Assembly workbench
+(`Assembly::AssemblyObject`, created with `create_object`). `create_joint`
+connects two references — each `{"object", "element", "vertex"}` locates the
+joint coordinate system on an object (e.g. Face1 at Vertex1) — and
+pre-solves the parts so the coordinate systems meet; `ground_component`
+fixes one component; `solve_assembly` runs the solver so the ungrounded
+parts satisfy the joints; `list_joints` inventories joints and grounded
+components. The joint tools need the FreeCAD GUI (RPC running inside
+FreeCAD); creating, grounding and solving are blocked in restricted mode,
+the inventory stays read-only.
 
 ## Measurements
 

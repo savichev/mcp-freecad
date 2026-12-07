@@ -471,3 +471,30 @@ class FreeCADConnection:
             return proxy.fem_mesh(
                 doc_name, mesh_name, target_name, element_size, order, analysis_name,
             )
+
+    def create_joint(self, doc_name: str, name: str, joint_type: str,
+                     reference1: dict[str, Any], reference2: dict[str, Any],
+                     assembly_name: str | None = None) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: assembly joints are disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.create_joint(
+                doc_name, name, joint_type, reference1, reference2, assembly_name,
+            )
+
+    def ground_component(self, doc_name: str, object_name: str,
+                         assembly_name: str | None = None) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: assembly joints are disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.ground_component(doc_name, object_name, assembly_name)
+
+    def solve_assembly(self, doc_name: str, assembly_name: str | None = None) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: assembly joints are disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.solve_assembly(doc_name, assembly_name)
+
+    def list_joints(self, doc_name: str, assembly_name: str | None = None) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.list_joints(doc_name, assembly_name)
