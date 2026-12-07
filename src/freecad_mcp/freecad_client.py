@@ -290,6 +290,39 @@ class FreeCADConnection:
     ) -> dict[str, Any]:
         return self._call("set_placement", doc_name, obj_name, position, rotation)
 
+    def boolean_operation(
+        self, doc_name: str, operation: str, objects: list[str],
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("boolean_operation", doc_name, operation, objects, name)
+
+    def fillet(
+        self, doc_name: str, object_name: str, edges: list[int], radius: float,
+        radius2: float | None = None, name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("fillet", doc_name, object_name, edges, radius, radius2, name)
+
+    def chamfer(
+        self, doc_name: str, object_name: str, edges: list[int], distance: float,
+        distance2: float | None = None, name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("chamfer", doc_name, object_name, edges, distance, distance2, name)
+
+    def add_drawing_section(
+        self, doc_name: str, page_name: str, base_view_name: str,
+        direction: Any, origin: Any, symbol: str | None = None,
+        section_direction: str | None = None, x: float | None = None,
+        y: float | None = None, scale: float | None = None,
+    ) -> dict[str, Any]:
+        return self._call("add_drawing_section", doc_name, page_name, base_view_name,
+                          direction, origin, symbol, section_direction, x, y, scale)
+
+    def add_drawing_bom(
+        self, doc_name: str, page_name: str, items: list[Any] | None = None,
+        x: float | None = None, y: float | None = None, sheet_name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("add_drawing_bom", doc_name, page_name, items, x, y, sheet_name)
+
     def insert_part_from_library(self, relative_path: str) -> dict[str, Any]:
         return self._call("insert_part_from_library", relative_path)
 

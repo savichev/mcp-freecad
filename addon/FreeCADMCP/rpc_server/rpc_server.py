@@ -45,6 +45,13 @@ from rpc_server.drawings import (
     export_page as _export_drawing_page,
     add_dimension as _add_drawing_dimension,
     add_annotation as _add_drawing_annotation,
+    add_section_view as _add_drawing_section_view,
+    add_bom as _add_drawing_bom,
+)
+from rpc_server.solids import (
+    boolean_operation as _boolean_operation,
+    fillet as _fillet,
+    chamfer as _chamfer,
 )
 from rpc_server.file_transfer import (
     export_from as _export_objects_from,
@@ -1024,6 +1031,84 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def boolean_operation(
+        self, doc_name: str, operation: str, objects: list[Any],
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """Combine, subtract or intersect solids into a new Part object."""
+        self._require_method("boolean_operation")
+        res = self._dispatch_gui(
+            lambda: self._boolean_operation_gui(doc_name, operation, objects, name),
+            operation_name="boolean_operation",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def fillet(
+        self, doc_name: str, object_name: str, edges: list[Any], radius: float,
+        radius2: float | None = None, name: str | None = None,
+    ) -> dict[str, Any]:
+        """Round the given edges of a solid."""
+        self._require_method("fillet")
+        res = self._dispatch_gui(
+            lambda: self._fillet_gui(
+                doc_name, object_name, edges, radius, radius2, name),
+            operation_name="fillet",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def chamfer(
+        self, doc_name: str, object_name: str, edges: list[Any], distance: float,
+        distance2: float | None = None, name: str | None = None,
+    ) -> dict[str, Any]:
+        """Bevel the given edges of a solid."""
+        self._require_method("chamfer")
+        res = self._dispatch_gui(
+            lambda: self._chamfer_gui(
+                doc_name, object_name, edges, distance, distance2, name),
+            operation_name="chamfer",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def add_drawing_section(
+        self, doc_name: str, page_name: str, base_view_name: str,
+        direction: Any, origin: Any, symbol: str | None = None,
+        section_direction: str | None = None, x: float | None = None,
+        y: float | None = None, scale: float | None = None,
+    ) -> dict[str, Any]:
+        """Add a TechDraw section view cut from an existing view."""
+        self._require_method("add_drawing_section")
+        res = self._dispatch_gui(
+            lambda: self._add_drawing_section_gui(
+                doc_name, page_name, base_view_name, direction, origin,
+                symbol, section_direction, x, y, scale,
+            ),
+            operation_name="add_drawing_section",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def add_drawing_bom(
+        self, doc_name: str, page_name: str, items: list[Any] | None = None,
+        x: float | None = None, y: float | None = None,
+        sheet_name: str | None = None,
+    ) -> dict[str, Any]:
+        """Add a bill-of-materials table to a drawing page."""
+        self._require_method("add_drawing_bom")
+        res = self._dispatch_gui(
+            lambda: self._add_drawing_bom_gui(doc_name, page_name, items, x, y, sheet_name),
+            operation_name="add_drawing_bom",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def _save_document_gui(self, doc_name: str) -> dict[str, Any]:
         try:
             doc = FreeCAD.getDocument(doc_name)
@@ -1341,6 +1426,65 @@ class FreeCADRPC:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         self._policy.require_document(doc)
         return _set_placement(doc, obj_name, position, rotation)
+
+    def _boolean_operation_gui(
+        self, doc_name: str, operation: str, objects: Any, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_mutable(doc)
+        return _boolean_operation(doc, operation, objects, name)
+
+    def _fillet_gui(
+        self, doc_name: str, object_name: str, edges: Any, radius: float,
+        radius2: float | None, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_mutable(doc)
+        return _fillet(doc, object_name, edges, radius, radius2, name)
+
+    def _chamfer_gui(
+        self, doc_name: str, object_name: str, edges: Any, distance: float,
+        distance2: float | None, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_mutable(doc)
+        return _chamfer(doc, object_name, edges, distance, distance2, name)
+
+    def _add_drawing_section_gui(
+        self, doc_name: str, page_name: str, base_view_name: str,
+        direction: Any, origin: Any, symbol: str | None,
+        section_direction: str | None, x: float | None, y: float | None,
+        scale: float | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _add_drawing_section_view(
+            doc, page_name, base_view_name, direction, origin,
+            symbol, section_direction, x, y, scale,
+        )
+
+    def _add_drawing_bom_gui(
+        self, doc_name: str, page_name: str, items: Any, x: float | None,
+        y: float | None, sheet_name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _add_drawing_bom(doc, page_name, items, x, y, sheet_name)
 
     def _insert_part_from_library(self, relative_path):
         try:

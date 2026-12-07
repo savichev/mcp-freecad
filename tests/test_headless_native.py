@@ -168,3 +168,17 @@ def test_native_assemblies() -> None:
     reply = _run_addon_scenario("assemblies_scenario.py", 60)
     assert reply["success"], reply
     assert "NATIVE_ASSEMBLIES_OK" in reply["output"], reply
+
+
+def test_native_solids() -> None:
+    reply = _run_addon_scenario("solids_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_SOLIDS_OK" in reply["output"], reply
+
+
+def test_native_drawing_section_and_bom() -> None:
+    reply = _run_addon_scenario("drawings_section_bom_scenario.py", 60)
+    assert reply["success"], reply
+    if "NATIVE_SECTION_BOM_TEMPLATES_MISSING" in reply["output"]:
+        pytest.skip("TechDraw templates are not installed")
+    assert "NATIVE_SECTION_BOM_OK" in reply["output"], reply

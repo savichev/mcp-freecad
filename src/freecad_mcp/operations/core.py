@@ -869,3 +869,149 @@ def set_placement_operation(
     except Exception as e:
         logger.error(f"Failed to set placement: {str(e)}")
         return error_response(f"Failed to set placement: {str(e)}")
+
+
+def boolean_operation_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    operation: str,
+    objects: list[str],
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.boolean_operation(doc_name, operation, objects, name)
+        if not res.get("success"):
+            return _failure(f"Failed to apply boolean {operation}: {res.get('error')}", res)
+        message = (
+            f"Boolean {res.get('operation', operation)} created '{res['object_name']}' "
+            f"({res.get('type_id', '?')}) from {len(res.get('inputs', []))} object(s)."
+        )
+        auxiliary = res.get("auxiliary_objects")
+        if auxiliary:
+            message = f"{message} Intermediate objects: {', '.join(auxiliary)}."
+        response = text_response(message)
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to apply boolean operation: {str(e)}")
+        return error_response(f"Failed to apply boolean operation: {str(e)}")
+
+
+def fillet_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    object_name: str,
+    edges: list[int],
+    radius: float,
+    radius2: float | None,
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.fillet(doc_name, object_name, edges, radius, radius2, name)
+        if not res.get("success"):
+            return _failure(f"Failed to fillet: {res.get('error')}", res)
+        message = (
+            f"Fillet '{res['object_name']}' applied to {len(res.get('edges', []))} edge(s) "
+            f"of '{res['base']}' (radius {res.get('radius')})."
+        )
+        if res.get("warning"):
+            message = f"{message} Warning: {res['warning']}"
+        response = text_response(message)
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to fillet: {str(e)}")
+        return error_response(f"Failed to fillet: {str(e)}")
+
+
+def chamfer_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    object_name: str,
+    edges: list[int],
+    distance: float,
+    distance2: float | None,
+    name: str | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.chamfer(doc_name, object_name, edges, distance, distance2, name)
+        if not res.get("success"):
+            return _failure(f"Failed to chamfer: {res.get('error')}", res)
+        message = (
+            f"Chamfer '{res['object_name']}' applied to {len(res.get('edges', []))} edge(s) "
+            f"of '{res['base']}' (distance {res.get('distance')})."
+        )
+        if res.get("warning"):
+            message = f"{message} Warning: {res['warning']}"
+        response = text_response(message)
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
+    except Exception as e:
+        logger.error(f"Failed to chamfer: {str(e)}")
+        return error_response(f"Failed to chamfer: {str(e)}")
+
+
+def add_drawing_section_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    base_view_name: str,
+    direction: Any,
+    origin: Any,
+    symbol: str | None,
+    section_direction: str | None,
+    x: float | None,
+    y: float | None,
+    scale: float | None,
+) -> ToolResponse:
+    # Text-only: the section lives on a 2D drawing page, so a 3D viewport
+    # screenshot would not show it (see add_drawing_dimension_operation).
+    try:
+        res = freecad.add_drawing_section(
+            doc_name, page_name, base_view_name, direction, origin,
+            symbol, section_direction, x, y, scale,
+        )
+        if not res.get("success"):
+            return _failure(f"Failed to add section: {res.get('error')}", res)
+        return text_response(
+            f"Added section view '{res['section_name']}' from '{res['base_view']}' "
+            f"on page '{res['page_name']}'."
+        )
+    except Exception as e:
+        logger.error(f"Failed to add drawing section: {str(e)}")
+        return error_response(f"Failed to add drawing section: {str(e)}")
+
+
+def add_drawing_bom_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    items: list[Any] | None,
+    x: float | None,
+    y: float | None,
+    sheet_name: str | None,
+) -> ToolResponse:
+    # Text-only: the BOM lives on a 2D drawing page (see above).
+    try:
+        res = freecad.add_drawing_bom(doc_name, page_name, items, x, y, sheet_name)
+        if not res.get("success"):
+            return _failure(f"Failed to add BOM: {res.get('error')}", res)
+        return text_response(
+            f"Added BOM '{res['bom_view_name']}' ({res['rows']} row(s), sheet "
+            f"'{res['sheet_name']}') to page '{res['page_name']}'."
+        )
+    except Exception as e:
+        logger.error(f"Failed to add drawing BOM: {str(e)}")
+        return error_response(f"Failed to add drawing BOM: {str(e)}")

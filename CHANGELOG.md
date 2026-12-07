@@ -9,6 +9,20 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.5.0] - 2026-12-07
+
+### Added
+
+- `boolean_operation`: combine, subtract or intersect solids into a new Part object (fuse/common take N shapes; cut fuses extra tools first, since `Part::Cut` is binary).
+- `fillet` and `chamfer`: round or bevel solid edges from 0-based edge indices, validated against the real edge count, with a topological-naming warning in the reply.
+- `add_drawing_section`: add a TechDraw section view cut from an existing drawing view.
+- `add_bom`: add a bill-of-materials table to a drawing page, backed by a spreadsheet and auto-collected from the document's solids or given explicitly.
+
+### Changed
+
+- RPC protocol version bumped to 10.
+- Restricted mode now admits boolean/fillet/chamfer results: the native Part composites they create may live in scoped documents (their properties stay read-only), while section views and BOM spreadsheets stay blocked with the rest of the drawing family.
+
 ## [0.4.0] - 2026-12-07
 
 ### Added

@@ -9,7 +9,7 @@ operations. It is enforced by the FreeCAD addon as well as the MCP server.
 ## Enable on both sides
 
 Update both the MCP server and `addon/FreeCADMCP` to a version supporting RPC
-protocol 9. Stop the RPC listener before changing its configuration.
+protocol 10. Stop the RPC listener before changing its configuration.
 
 In FreeCAD's user application data directory (shown by
 `FreeCAD.getUserAppDataDir()` in its Python console), edit
@@ -58,10 +58,11 @@ tool even when the addon is restricted.
 | Mass properties | Read-only measurements of in-scope documents |
 | Save/close documents | `save_document` and `close_document` for in-scope documents only |
 | Placement | `set_placement` moves/rotates in-scope objects, keeping unspecified parts |
+| Solid modelling | `boolean_operation`, `fillet` and `chamfer` combine solids and treat edges in in-scope documents; the Part composites they create stay read-only |
 | RPC/task status | Health plus late mutation results belonging to this listener |
 | Python, including async and headless | Disabled and hidden from MCP discovery |
 | FEM, parts library, reload | Disabled and hidden from MCP discovery |
-| Drawings, dimensions/annotations, sketches, assemblies, links, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
+| Drawings, dimensions/annotations, section views, BOM, sketches, assemblies, links, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
 
 Dimensions and angles must be finite numbers with absolute value at most
 1,000,000; dimensions cannot be negative. Unit-expression strings, arbitrary
@@ -70,8 +71,9 @@ Document/object names use letters, digits and underscores, begin with a letter
 or underscore, and have at most 100 characters. Labels have at most 200 characters.
 
 Before a mutation, every object in that document must be one of the supported
-native primitives without a Python proxy or expressions. This avoids triggering
-other document features during recompute. A saved document must resolve inside a
+native primitives or the boolean/edge-treatment composites they produce, without
+a Python proxy or expressions. This avoids triggering other document features
+during recompute. A saved document must resolve inside a
 configured root; traversal and symlinks escaping it are rejected. The mode does
 not import or export files, choose save destinations (`save_document_as`), create
 drawings or touch spreadsheets; `save_document` only writes a document back to

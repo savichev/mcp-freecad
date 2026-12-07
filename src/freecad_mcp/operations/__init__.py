@@ -1,6 +1,10 @@
 from .core import (
     add_drawing_annotation_operation,
+    add_drawing_bom_operation,
     add_drawing_dimension_operation,
+    add_drawing_section_operation,
+    boolean_operation_operation,
+    chamfer_operation,
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
@@ -16,6 +20,7 @@ from .core import (
     execute_code_operation,
     export_drawing_operation,
     export_objects_operation,
+    fillet_operation,
     find_objects_operation,
     get_object_operation,
     get_objects_operation,
@@ -41,7 +46,11 @@ from .core import (
 
 __all__ = [
     "add_drawing_annotation_operation",
+    "add_drawing_bom_operation",
     "add_drawing_dimension_operation",
+    "add_drawing_section_operation",
+    "boolean_operation_operation",
+    "chamfer_operation",
     "close_document_operation",
     "create_array_operation",
     "create_assembly_operation",
@@ -57,6 +66,7 @@ __all__ = [
     "execute_code_operation",
     "export_drawing_operation",
     "export_objects_operation",
+    "fillet_operation",
     "find_objects_operation",
     "get_object_operation",
     "get_objects_operation",

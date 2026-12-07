@@ -430,3 +430,201 @@ def add_annotation(
         f"'{page.Name}' via RPC.\n"
     )
     return result
+
+
+#: Accepted values of ``TechDraw::DrawViewSection.SectionDirection`` (an enum).
+_SECTION_DIRECTIONS = ("Right", "Left", "Up", "Down", "Aligned")
+
+
+def _resolve_page(doc: "FreeCAD.Document", page_name: str) -> Any:
+    page = doc.getObject(page_name)
+    if page is None:
+        raise ValueError(f"Page '{page_name}' not found in document '{doc.Name}'.")
+    if getattr(page, "TypeId", "") != "TechDraw::DrawPage":
+        raise ValueError(f"Object '{page_name}' is a {page.TypeId}, not a TechDraw::DrawPage")
+    return page
+
+
+def add_section_view(
+    doc: "FreeCAD.Document",
+    page_name: str,
+    base_view_name: str,
+    direction: Any,
+    origin: Any,
+    symbol: str | None = None,
+    section_direction: str | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    scale: float | None = None,
+) -> dict[str, Any]:
+    """Add a ``TechDraw::DrawViewSection`` cut from an existing ``DrawViewPart``.
+
+    ``direction`` is the cutting-plane normal and ``origin`` a point on the
+    plane; both are 3D vectors. For a clean section the normal must not be
+    parallel to the base view's ``XDirection`` (TechDraw then fails to build
+    the section coordinate system); a normal perpendicular to both the view
+    direction and ``XDirection`` is the safe choice. ``section_direction``
+    optionally picks the section-arrow enum.
+    """
+    from rpc_server.transaction import run_transaction
+
+    page = _resolve_page(doc, page_name)
+    view = doc.getObject(base_view_name)
+    if view is None:
+        raise ValueError(f"View '{base_view_name}' not found in document '{doc.Name}'.")
+    if getattr(view, "TypeId", "") != "TechDraw::DrawViewPart":
+        raise ValueError(
+            f"Object '{base_view_name}' is a {view.TypeId}, not a TechDraw::DrawViewPart"
+        )
+    normal = parse_vector(direction, "direction")
+    point = parse_vector(origin, "origin")
+    if section_direction is not None and (
+        not isinstance(section_direction, str) or section_direction not in _SECTION_DIRECTIONS
+    ):
+        raise ValueError(
+            f"section_direction must be one of: {', '.join(_SECTION_DIRECTIONS)}; "
+            f"got {section_direction!r}"
+        )
+
+    def build() -> dict[str, Any]:
+        sec = doc.addObject("TechDraw::DrawViewSection", f"{view.Name}_Section")
+        sec.BaseView = view
+        source = list(getattr(view, "Source", None) or [])
+        if source:
+            sec.Source = source
+        sec.SectionNormal = normal
+        sec.SectionOrigin = point
+        if section_direction is not None:
+            sec.SectionDirection = section_direction
+        if symbol is not None:
+            sec.SectionSymbol = str(symbol)
+        if x is not None:
+            sec.X = float(x)
+        if y is not None:
+            sec.Y = float(y)
+        if scale is not None:
+            custom_scale = float(scale)
+            if not custom_scale > 0:
+                raise ValueError(f"scale must be positive, got {scale!r}")
+            sec.Scale = custom_scale
+            sec.ScaleType = "Custom"
+        page.addView(sec)
+        return {
+            "success": True,
+            "section_name": sec.Name,
+            "base_view": view.Name,
+            "page_name": page.Name,
+            "mutation_outcome": "completed",
+        }
+
+    result = run_transaction(doc, f"Add drawing section {base_view_name}", build)
+    FreeCAD.Console.PrintMessage(
+        f"Drawing section '{result['section_name']}' added to '{page.Name}' via RPC.\n"
+    )
+    return result
+
+
+def _collect_bom_rows(doc: "FreeCAD.Document", items: Any) -> list[dict[str, Any]]:
+    """Normalise explicit BOM rows, or collect them from the document's solids.
+
+    Auto-collection groups solid-bearing objects by label and sums their
+    volumes, so a document of a few distinct parts yields one BOM line each.
+    """
+    if items is not None:
+        if not isinstance(items, list) or not items:
+            raise ValueError("items must be a non-empty list of row objects")
+        rows: list[dict[str, Any]] = []
+        for index, item in enumerate(items):
+            if not isinstance(item, dict):
+                raise ValueError(f"items[{index}] must be an object, got {item!r}")
+            rows.append({
+                "position": item.get("position", index + 1),
+                "name": str(item.get("name", "")),
+                "quantity": item.get("quantity", 1),
+                "volume": item.get("volume"),
+            })
+        return rows
+    groups: dict[str, dict[str, Any]] = {}
+    order: list[str] = []
+    for obj in doc.Objects:
+        shape = getattr(obj, "Shape", None)
+        if shape is None or shape.isNull() or not getattr(shape, "Solids", None):
+            continue
+        label = obj.Label or obj.Name
+        if label not in groups:
+            groups[label] = {"quantity": 0, "volume": 0.0}
+            order.append(label)
+        groups[label]["quantity"] += 1
+        try:
+            groups[label]["volume"] += shape.Volume
+        except Exception:
+            pass
+    rows = [{
+        "position": index,
+        "name": label,
+        "quantity": groups[label]["quantity"],
+        "volume": round(groups[label]["volume"], 3),
+    } for index, label in enumerate(order, start=1)]
+    if not rows:
+        raise ValueError("No solid objects found in the document to build a BOM from")
+    return rows
+
+
+def add_bom(
+    doc: "FreeCAD.Document",
+    page_name: str,
+    items: Any = None,
+    x: float | None = None,
+    y: float | None = None,
+    sheet_name: str | None = None,
+) -> dict[str, Any]:
+    """Add a bill-of-materials table to a drawing page.
+
+    A ``Spreadsheet::Sheet`` is filled with the rows and shown through a
+    ``TechDraw::DrawViewSpreadsheet`` placed on the page. ``items`` is a list
+    of row objects (``position``/``name``/``quantity``/``volume``); when it is
+    omitted the rows are collected from the document's solid objects. The
+    spreadsheet lives on the FreeCAD host, like every other drawing object.
+    """
+    from rpc_server.transaction import run_transaction
+
+    page = _resolve_page(doc, page_name)
+    rows = _collect_bom_rows(doc, items)
+    headers = ["Pos", "Name", "Qty", "Volume (mm3)"]
+    columns = "ABCD"
+
+    def build() -> dict[str, Any]:
+        sheet = doc.addObject("Spreadsheet::Sheet", sheet_name or f"{page.Name}_BOM")
+        for column, header in zip(columns, headers):
+            sheet.set(f"{column}1", header)
+        for row_index, row in enumerate(rows, start=2):
+            sheet.set(f"A{row_index}", str(row["position"]))
+            sheet.set(f"B{row_index}", str(row["name"]))
+            sheet.set(f"C{row_index}", str(row["quantity"]))
+            volume = row.get("volume")
+            sheet.set(f"D{row_index}", "" if volume is None else str(volume))
+        sheet.recompute()
+        view = doc.addObject("TechDraw::DrawViewSpreadsheet", f"{page.Name}_BOMView")
+        view.Source = sheet
+        view.CellStart = "A1"
+        view.CellEnd = f"D{len(rows) + 1}"
+        if x is not None:
+            view.X = float(x)
+        if y is not None:
+            view.Y = float(y)
+        page.addView(view)
+        return {
+            "success": True,
+            "bom_view_name": view.Name,
+            "sheet_name": sheet.Name,
+            "rows": len(rows),
+            "page_name": page.Name,
+            "mutation_outcome": "completed",
+        }
+
+    result = run_transaction(doc, "Add drawing BOM", build)
+    FreeCAD.Console.PrintMessage(
+        f"Drawing BOM '{result['bom_view_name']}' ({result['rows']} row(s)) added "
+        f"to '{page.Name}' via RPC.\n"
+    )
+    return result

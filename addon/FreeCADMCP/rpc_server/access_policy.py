@@ -17,6 +17,17 @@ PRIMITIVES = {
     "Part::Sphere": {"Radius", "Angle1", "Angle2", "Angle3"},
     "Part::Torus": {"Radius1", "Radius2", "Angle1", "Angle2", "Angle3"},
 }
+# Composite Part features that the solid-modelling tools create. They are
+# native C++ objects without a Proxy or expressions, so a restricted document
+# may contain them; their properties stay read-only there -- only the typed
+# tool that produced them, or delete_object, may change them.
+COMPOSITE_TYPES = {
+    "Part::MultiFuse",
+    "Part::MultiCommon",
+    "Part::Cut",
+    "Part::Fillet",
+    "Part::Chamfer",
+}
 BLOCKED_METHODS = {
     "execute_code", "execute_code_async", "run_fem_analysis",
     "reload_document", "insert_part_from_library", "get_parts_list", "get_async_status",
@@ -31,6 +42,9 @@ BLOCKED_METHODS = {
     # containers/links all introduce non-primitive or advanced parametric objects.
     "add_drawing_dimension", "add_drawing_annotation",
     "create_sketch", "create_assembly", "create_link",
+    # Protocol 10: section views and BOM spreadsheets are advanced TechDraw
+    # tooling, blocked like the rest of the drawing family.
+    "add_drawing_section", "add_drawing_bom",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
@@ -42,6 +56,9 @@ SCOPED_METHODS = {
     "find_objects", "set_appearance",
     # Placement only moves/turns an existing in-scope object, like edit_object.
     "set_placement",
+    # Protocol 10: boolean combinations and edge treatments create native Part
+    # composites (COMPOSITE_TYPES) -- no scripting, no filesystem access.
+    "boolean_operation", "fillet", "chamfer",
 }
 
 
@@ -127,10 +144,14 @@ class AccessPolicy:
         if not self.restricted:
             return
         for obj in doc.Objects:
-            if (obj.TypeId not in PRIMITIVES or getattr(obj, "Proxy", None) is not None
+            if ((obj.TypeId not in PRIMITIVES and obj.TypeId not in COMPOSITE_TYPES)
+                    or getattr(obj, "Proxy", None) is not None
                     or getattr(getattr(obj, "ViewObject", None), "Proxy", None) is not None
                     or getattr(obj, "ExpressionEngine", ())):
-                raise PermissionError("Restricted edits require a document containing only native primitives without expressions")
+                raise PermissionError(
+                    "Restricted edits require a document containing only native primitives "
+                    "(and boolean/edge-treatment composites) without expressions"
+                )
 
     def validate_name(self, name: Any) -> None:
         if self.restricted and (not isinstance(name, str) or re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]{0,99}", name) is None):

@@ -16,7 +16,7 @@ from freecad_mcp.freecad_client import FreeCADConnection
 from freecad_mcp.server_state import ServerState
 from test_rpc_handlers import rpc_module
 from test_rpc_concurrency import client, running_server
-from rpc_server.access_policy import AccessPolicy
+from rpc_server.access_policy import AccessPolicy, COMPOSITE_TYPES, PRIMITIVES
 
 
 def test_document_scope_resolves_symlinks_and_tracks_unsaved_identity(tmp_path: Path) -> None:
@@ -84,6 +84,24 @@ def test_indirect_recompute_is_rejected(obj) -> None:
     policy = AccessPolicy(True, created=[doc])
     with pytest.raises(PermissionError):
         policy.require_mutable(doc)
+
+
+@pytest.mark.parametrize("type_id", sorted(COMPOSITE_TYPES))
+def test_solid_composites_are_mutable_in_restricted_documents(type_id) -> None:
+    doc = SimpleNamespace(FileName="", Objects=[SimpleNamespace(TypeId=type_id)])
+    policy = AccessPolicy(True, created=[doc])
+    policy.require_mutable(doc)  # boolean/fillet results do not block later edits
+
+
+def test_composites_are_disjoint_from_primitives() -> None:
+    assert COMPOSITE_TYPES.isdisjoint(PRIMITIVES)
+
+
+@pytest.mark.parametrize("type_id", sorted(COMPOSITE_TYPES))
+def test_composite_properties_stay_read_only(type_id) -> None:
+    # Direct property editing remains limited to the five native primitives.
+    with pytest.raises(PermissionError):
+        AccessPolicy(True).validate_properties(type_id, {"Label": "x"})
 
 
 @pytest.mark.parametrize("method,args", [
