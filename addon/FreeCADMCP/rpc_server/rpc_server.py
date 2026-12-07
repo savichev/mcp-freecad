@@ -40,6 +40,19 @@ from rpc_server.access_policy import AccessPolicy, BLOCKED_METHODS, SCOPED_METHO
 from rpc_server.script_transaction import ScriptTransaction
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
 from rpc_server.view_manager import get_displayed_3d_view, save_active_screenshot
+from rpc_server.drawings import (
+    create_page as _create_drawing_page,
+    export_page as _export_drawing_page,
+)
+from rpc_server.file_transfer import (
+    export_from as _export_objects_from,
+    import_into as _import_file_into,
+)
+from rpc_server.measurements import (
+    interference_pairs as _interference_pairs,
+    shape_report as _shape_report,
+)
+from rpc_server.sheets import read_sheet as _read_sheet, write_cells as _write_cells
 
 rpc_server_thread = None
 rpc_server_instance = None
@@ -726,6 +739,333 @@ class FreeCADRPC:
             f"(now '{reopened.Name}').\n"
         )
         return {"success": True, "document_name": reopened.Name}
+
+    def save_document(self, doc_name: str) -> dict[str, Any]:
+        """Write a saved document back to its file."""
+        self._require_method("save_document")
+        res = self._dispatch_gui(
+            lambda: self._save_document_gui(doc_name),
+            operation_name="save_document",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def save_document_as(self, doc_name: str, path: str) -> dict[str, Any]:
+        """Save a document under a new file name."""
+        self._require_method("save_document_as")
+        res = self._dispatch_gui(
+            lambda: self._save_document_as_gui(doc_name, path),
+            operation_name="save_document_as",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def close_document(self, doc_name: str) -> dict[str, Any]:
+        """Close an open document; unsaved changes are lost."""
+        self._require_method("close_document")
+        res = self._dispatch_gui(
+            lambda: self._close_document_gui(doc_name),
+            operation_name="close_document",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def get_mass_properties(
+        self, doc_name: str, obj_names: list[str] | None = None,
+        check_interference: bool = False,
+    ) -> dict[str, Any]:
+        """Measure shapes: volume, area, centre of mass, inertia, bounding box."""
+        return _query_on_gui(
+            lambda: self._get_mass_properties_gui(doc_name, obj_names, check_interference),
+            "get_mass_properties", self._generation,
+        )
+
+    def create_drawing_page(
+        self, doc_name: str, page_name: str = "Page",
+        template: str | None = None, views: list[Any] | None = None,
+    ) -> dict[str, Any]:
+        """Create a TechDraw page with projected views of existing objects."""
+        self._require_method("create_drawing_page")
+        res = self._dispatch_gui(
+            lambda: self._create_drawing_page_gui(doc_name, page_name, template, views),
+            operation_name="create_drawing_page",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def export_drawing(
+        self, doc_name: str, page_name: str, fmt: str = "dxf",
+        path: str | None = None,
+    ) -> dict[str, Any]:
+        """Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine."""
+        self._require_method("export_drawing")
+        res = self._dispatch_gui(
+            lambda: self._export_drawing_gui(doc_name, page_name, fmt, path),
+            timeout=120,
+            operation_name="export_drawing",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def import_file(self, doc_name: str, path: str) -> dict[str, Any]:
+        """Import a STEP/IGES/BREP/STL/OBJ/3MF/PLY file into a document."""
+        self._require_method("import_file")
+        res = self._dispatch_gui(
+            lambda: self._import_file_gui(doc_name, path),
+            timeout=120,
+            operation_name="import_file",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def export_objects(
+        self, doc_name: str, obj_names: list[str], path: str,
+        fmt: str | None = None,
+    ) -> dict[str, Any]:
+        """Export document objects to a CAD or mesh file on the FreeCAD machine."""
+        self._require_method("export_objects")
+        res = self._dispatch_gui(
+            lambda: self._export_objects_gui(doc_name, obj_names, path, fmt),
+            timeout=120,
+            operation_name="export_objects",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def get_spreadsheet(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
+        """Read used cells, evaluated values, formulas and aliases."""
+        return _query_on_gui(
+            lambda: self._get_spreadsheet_gui(doc_name, sheet_name),
+            "get_spreadsheet", self._generation,
+        )
+
+    def set_spreadsheet(self, doc_name: str, sheet_name: str, cells: dict[str, Any]) -> dict[str, Any]:
+        """Write spreadsheet cells (plain values or "=..." formulas)."""
+        self._require_method("set_spreadsheet")
+        res = self._dispatch_gui(
+            lambda: self._set_spreadsheet_gui(doc_name, sheet_name, cells),
+            operation_name="set_spreadsheet",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def set_expression(
+        self, doc_name: str, obj_name: str, property_path: str, expression: str,
+    ) -> dict[str, Any]:
+        """Bind a property to a FreeCAD expression; an empty expression clears it."""
+        self._require_method("set_expression")
+        res = self._dispatch_gui(
+            lambda: self._set_expression_gui(doc_name, obj_name, property_path, expression),
+            operation_name="set_expression",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def _save_document_gui(self, doc_name: str) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        if not doc.FileName:
+            return {"success": False, "mutation_outcome": "not_started",
+                    "error": (f"Document '{doc_name}' has no file yet; "
+                              "use save_document_as to choose a path.")}
+        doc.save()
+        FreeCAD.Console.PrintMessage(f"Document '{doc.Name}' saved via RPC.\n")
+        return {"success": True, "document_name": doc.Name, "file_name": doc.FileName,
+                "mutation_outcome": "completed"}
+
+    def _save_document_as_gui(self, doc_name: str, path: str) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        if not isinstance(path, str) or not path:
+            raise ValueError("path must be a non-empty file path")
+        doc.saveAs(path)
+        FreeCAD.Console.PrintMessage(f"Document '{doc.Name}' saved as '{path}' via RPC.\n")
+        return {"success": True, "document_name": doc.Name, "file_name": doc.FileName,
+                "mutation_outcome": "completed"}
+
+    def _close_document_gui(self, doc_name: str) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        FreeCAD.closeDocument(doc_name)
+        FreeCAD.Console.PrintMessage(f"Document '{doc_name}' closed via RPC.\n")
+        return {"success": True, "closed_document": doc_name, "mutation_outcome": "completed"}
+
+    def _get_mass_properties_gui(
+        self, doc_name: str, obj_names: list[str] | None, check_interference: bool,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        entries: list[tuple[str, Any]] = []
+        results: dict[str, Any] = {}
+        if obj_names is None:
+            candidates = list(doc.Objects)
+        else:
+            if not isinstance(obj_names, list):
+                raise ValueError("obj_names must be a list of object names")
+            candidates = []
+            for name in obj_names:
+                obj = doc.getObject(name)
+                if obj is None:
+                    raise ValueError(f"Object '{name}' not found in document '{doc_name}'.")
+                candidates.append(obj)
+        for obj in candidates:
+            shape = getattr(obj, "Shape", None)
+            if shape is None:
+                continue
+            results[obj.Name] = {"type_id": obj.TypeId, **_shape_report(shape)}
+            entries.append((obj.Name, shape))
+        reply: dict[str, Any] = {
+            "success": True,
+            "document": doc.Name,
+            "measured": list(results),
+            "objects": results,
+        }
+        if not entries:
+            reply["message"] = "No objects with a Shape were found in the document."
+        if check_interference:
+            reply["interference"] = _interference_pairs(entries)
+        return reply
+
+    def _create_drawing_page_gui(
+        self, doc_name: str, page_name: str, template: str | None, views: list[Any] | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        return _create_drawing_page(doc, page_name, template, views)
+
+    def _export_drawing_gui(
+        self, doc_name: str, page_name: str, fmt: str, path: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        page = doc.getObject(page_name)
+        if page is None:
+            raise ValueError(f"Page '{page_name}' not found in document '{doc_name}'.")
+        if getattr(page, "TypeId", "") != "TechDraw::DrawPage":
+            raise ValueError(f"Object '{page_name}' is a {page.TypeId}, not a TechDraw::DrawPage")
+        return _export_drawing_page(page, fmt, path, doc)
+
+    def _import_file_gui(self, doc_name: str, path: str) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        added = _import_file_into(doc, path)
+        FreeCAD.Console.PrintMessage(
+            f"Imported '{path}' into '{doc.Name}' via RPC "
+            f"({len(added)} object(s)).\n"
+        )
+        return {"success": True, "document": doc.Name, "path": path,
+                "objects": added, "object_count": len(added),
+                "mutation_outcome": "completed"}
+
+    def _export_objects_gui(
+        self, doc_name: str, obj_names: list[str], path: str, fmt: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        result = _export_objects_from(doc, obj_names, path, fmt)
+        FreeCAD.Console.PrintMessage(
+            f"Exported {len(obj_names)} object(s) of '{doc.Name}' to "
+            f"'{result['path']}' via RPC.\n"
+        )
+        return result
+
+    def _get_spreadsheet_gui(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        sheet = doc.getObject(sheet_name)
+        if sheet is None:
+            raise ValueError(f"Spreadsheet '{sheet_name}' not found in document '{doc_name}'.")
+        if getattr(sheet, "TypeId", "") != "Spreadsheet::Sheet":
+            raise ValueError(f"Object '{sheet_name}' is a {sheet.TypeId}, not a Spreadsheet::Sheet")
+        return _read_sheet(sheet)
+
+    def _set_spreadsheet_gui(
+        self, doc_name: str, sheet_name: str, cells: dict[str, Any],
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        sheet = doc.getObject(sheet_name)
+        if sheet is None:
+            raise ValueError(f"Spreadsheet '{sheet_name}' not found in document '{doc_name}'.")
+        if getattr(sheet, "TypeId", "") != "Spreadsheet::Sheet":
+            raise ValueError(f"Object '{sheet_name}' is a {sheet.TypeId}, not a Spreadsheet::Sheet")
+        return _write_cells(sheet, cells)
+
+    def _set_expression_gui(
+        self, doc_name: str, obj_name: str, property_path: str, expression: str,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        obj = doc.getObject(obj_name)
+        if obj is None:
+            raise ValueError(f"Object '{obj_name}' not found in document '{doc_name}'.")
+        if not isinstance(property_path, str) or not property_path:
+            raise ValueError("property_path must be a non-empty property path")
+        if not isinstance(expression, str):
+            raise ValueError("expression must be a string; use an empty string to clear it")
+        cleared = expression.strip() == ""
+        if cleared:
+            obj.clearExpression(property_path)
+        else:
+            obj.setExpression(property_path, expression)
+        doc.recompute()
+        reply: dict[str, Any] = {
+            "success": True,
+            "object": obj.Name,
+            "property": property_path,
+            "expression": "" if cleared else expression,
+            "cleared": cleared,
+            "mutation_outcome": "completed",
+        }
+        # Report the recomputed value when the path is readable, so callers
+        # can confirm the binding took effect without a second get_object call.
+        try:
+            value = obj
+            for part in property_path.split("."):
+                value = getattr(value, part)
+            reply["value"] = str(value)
+        except Exception:
+            pass
+        FreeCAD.Console.PrintMessage(
+            f"{'Cleared' if cleared else 'Set'} expression on '{obj.Name}.{property_path}' "
+            f"via RPC.\n"
+        )
+        return reply
 
     def _insert_part_from_library(self, relative_path):
         try:

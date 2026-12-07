@@ -427,3 +427,186 @@ def reload_document_operation(
     except Exception as e:
         logger.error(f"Failed to reload document: {str(e)}")
         return error_response(f"Failed to reload document: {str(e)}")
+
+
+def save_document_operation(freecad: FreeCADConnection, doc_name: str) -> ToolResponse:
+    try:
+        res = freecad.save_document(doc_name)
+        if res.get("success"):
+            return text_response(f"Document '{res.get('document_name', doc_name)}' saved to '{res['file_name']}'.")
+        return _failure(f"Failed to save document: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to save document: {str(e)}")
+        return error_response(f"Failed to save document: {str(e)}")
+
+
+def save_document_as_operation(freecad: FreeCADConnection, doc_name: str, path: str) -> ToolResponse:
+    try:
+        res = freecad.save_document_as(doc_name, path)
+        if res.get("success"):
+            return text_response(
+                f"Document '{res.get('document_name', doc_name)}' saved as '{res['file_name']}'."
+            )
+        return _failure(f"Failed to save document: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to save document as: {str(e)}")
+        return error_response(f"Failed to save document as: {str(e)}")
+
+
+def close_document_operation(freecad: FreeCADConnection, doc_name: str) -> ToolResponse:
+    try:
+        res = freecad.close_document(doc_name)
+        if res.get("success"):
+            return text_response(f"Document '{doc_name}' closed.")
+        return _failure(f"Failed to close document: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to close document: {str(e)}")
+        return error_response(f"Failed to close document: {str(e)}")
+
+
+def get_mass_properties_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    obj_names: list[str] | None = None,
+    check_interference: bool = False,
+) -> ToolResponse:
+    try:
+        res = freecad.get_mass_properties(doc_name, obj_names, check_interference)
+        if not res.get("success"):
+            return _failure(f"Failed to measure objects: {res.get('error')}", res)
+        measured = res.get("objects", {})
+        if not measured:
+            return text_response(res.get("message", "No objects with a Shape were found."))
+        interference = res.get("interference")
+        return json_response({**res, "measured": res.get("measured", list(measured)),
+                              "interference": interference if interference is not None else []})
+    except Exception as e:
+        logger.error(f"Failed to get mass properties: {str(e)}")
+        return error_response(f"Failed to get mass properties: {str(e)}")
+
+
+def create_drawing_page_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    template: str | None,
+    views: list[dict[str, Any]] | None,
+) -> ToolResponse:
+    try:
+        res = freecad.create_drawing_page(doc_name, page_name, template, views)
+        if res.get("success"):
+            return text_response(
+                f"Drawing page '{res['page_name']}' created in document '{doc_name}' "
+                f"with template '{res['template']}' and views: {', '.join(res['views'])}."
+            )
+        return _failure(f"Failed to create drawing page: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to create drawing page: {str(e)}")
+        return error_response(f"Failed to create drawing page: {str(e)}")
+
+
+def export_drawing_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    fmt: str,
+    path: str | None,
+) -> ToolResponse:
+    try:
+        res = freecad.export_drawing(doc_name, page_name, fmt, path)
+        if res.get("success"):
+            return text_response(
+                f"Drawing page '{res['page_name']}' exported to {res['format'].upper()}: "
+                f"'{res['path']}' ({res['size']} bytes). The file is on the FreeCAD machine."
+            )
+        return _failure(f"Failed to export drawing: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to export drawing: {str(e)}")
+        return error_response(f"Failed to export drawing: {str(e)}")
+
+
+def import_file_operation(freecad: FreeCADConnection, doc_name: str, path: str) -> ToolResponse:
+    try:
+        res = freecad.import_file(doc_name, path)
+        if res.get("success"):
+            names = ", ".join(obj["name"] for obj in res.get("objects", []))
+            return text_response(
+                f"Imported '{path}' into document '{res['document']}' "
+                f"({res['object_count']} object(s)): {names}."
+            )
+        return _failure(f"Failed to import file: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to import file: {str(e)}")
+        return error_response(f"Failed to import file: {str(e)}")
+
+
+def export_objects_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    obj_names: list[str],
+    path: str,
+    fmt: str | None,
+) -> ToolResponse:
+    try:
+        res = freecad.export_objects(doc_name, obj_names, path, fmt)
+        if res.get("success"):
+            return text_response(
+                f"Exported {len(res['objects'])} object(s) to '{res['path']}' "
+                f"({res['format'].upper()}, {res['size']} bytes). "
+                "The file is on the FreeCAD machine."
+            )
+        return _failure(f"Failed to export objects: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to export objects: {str(e)}")
+        return error_response(f"Failed to export objects: {str(e)}")
+
+
+def get_spreadsheet_operation(freecad: FreeCADConnection, doc_name: str, sheet_name: str) -> ToolResponse:
+    try:
+        res = freecad.get_spreadsheet(doc_name, sheet_name)
+        if not res.get("success"):
+            return _failure(f"Failed to read spreadsheet: {res.get('error')}", res)
+        cells = res.get("cells", {})
+        if not cells:
+            return text_response(f"Spreadsheet '{sheet_name}' has no content in used cells.")
+        return json_response(res)
+    except Exception as e:
+        logger.error(f"Failed to get spreadsheet: {str(e)}")
+        return error_response(f"Failed to get spreadsheet: {str(e)}")
+
+
+def set_spreadsheet_operation(
+    freecad: FreeCADConnection, doc_name: str, sheet_name: str, cells: dict[str, Any],
+) -> ToolResponse:
+    try:
+        res = freecad.set_spreadsheet(doc_name, sheet_name, cells)
+        if res.get("success"):
+            updated = ", ".join(f"{key}={value!r}" for key, value in res.get("updated", {}).items())
+            return text_response(f"Spreadsheet '{res['sheet']}' updated: {updated}.")
+        return _failure(f"Failed to write spreadsheet: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to set spreadsheet: {str(e)}")
+        return error_response(f"Failed to set spreadsheet: {str(e)}")
+
+
+def set_expression_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    obj_name: str,
+    property_path: str,
+    expression: str,
+) -> ToolResponse:
+    try:
+        res = freecad.set_expression(doc_name, obj_name, property_path, expression)
+        if res.get("success"):
+            if res.get("cleared"):
+                return text_response(f"Expression cleared on '{obj_name}.{property_path}'.")
+            value = res.get("value")
+            suffix = f" (value: {value})" if value is not None else ""
+            return text_response(
+                f"Expression '{expression}' bound to '{obj_name}.{property_path}'{suffix}."
+            )
+        return _failure(f"Failed to set expression: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to set expression: {str(e)}")
+        return error_response(f"Failed to set expression: {str(e)}")

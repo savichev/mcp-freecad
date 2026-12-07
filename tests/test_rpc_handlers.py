@@ -61,6 +61,22 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
                 get_displayed_3d_view=lambda: None,
                 save_active_screenshot=lambda *_args: True,
             ),
+            "drawings": types.SimpleNamespace(
+                create_page=lambda *_args: None,
+                export_page=lambda *_args: None,
+            ),
+            "file_transfer": types.SimpleNamespace(
+                import_into=lambda *_args: None,
+                export_from=lambda *_args: None,
+            ),
+            "measurements": types.SimpleNamespace(
+                shape_report=lambda _shape: {},
+                interference_pairs=lambda _entries: [],
+            ),
+            "sheets": types.SimpleNamespace(
+                read_sheet=lambda _sheet: {},
+                write_cells=lambda *_args: None,
+            ),
         }
         with monkeypatch.context() as patch:
             for name, stub in stubs.items():

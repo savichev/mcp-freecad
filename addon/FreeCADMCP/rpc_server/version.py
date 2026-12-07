@@ -21,4 +21,6 @@ __version__ = _read_version()
 # a method or parameter is added or removed, or a response shape changes.
 # Must match PROTOCOL_VERSION in src/freecad_mcp/version.py.
 # Protocol 6 adds an owner-enforced restricted_call endpoint.
-PROTOCOL_VERSION = 6
+# Protocol 7 adds drawing pages/export, mass properties, file import/export,
+# document save/close and spreadsheet/expression methods.
+PROTOCOL_VERSION = 7
