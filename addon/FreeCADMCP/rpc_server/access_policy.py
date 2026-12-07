@@ -24,6 +24,9 @@ BLOCKED_METHODS = {
     "import_file", "export_objects", "save_document_as",
     "create_drawing_page", "export_drawing",
     "get_spreadsheet", "set_spreadsheet", "set_expression",
+    # Draft arrays create Part::FeaturePython objects (with a Proxy), which the
+    # restricted-mode primitive-only invariant does not allow downstream.
+    "create_array",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
@@ -31,6 +34,8 @@ SCOPED_METHODS = {
     "get_objects", "get_object", "get_active_screenshot",
     # Read-only measurement and document-lifecycle calls stay available.
     "get_mass_properties", "save_document", "close_document",
+    # Search and appearance are safe scoped operations (no new geometry, no code).
+    "find_objects", "set_appearance",
 }
 
 

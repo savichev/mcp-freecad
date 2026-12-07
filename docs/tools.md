@@ -13,11 +13,14 @@
 | `save_document_as` | Save an open document under a new file name. |
 | `close_document` | Close an open document (unsaved changes are lost). |
 | `create_object` | Create an object in a document. |
+| `create_array` | Create a linear or polar Draft array from an existing object. |
 | `edit_object` | Edit an object's properties. |
 | `delete_object` | Delete an object from a document. |
 | `get_objects` | Get all objects in a document. |
 | `get_object` | Get one object in a document. |
+| `find_objects` | Search objects by type, name, shape, or volume. |
 | `get_view` | Get a screenshot of the active view. |
+| `set_appearance` | Set an object's colour, transparency, line colour and width (GUI only). |
 | `get_mass_properties` | Measure shapes: volume, area, centre of mass, inertia, bounding box, optional pairwise interference. |
 | `create_drawing_page` | Create a TechDraw drawing page with projected views of existing objects. |
 | `export_drawing` | Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine. |
@@ -161,6 +164,27 @@ saves it under a new name (existing files are overwritten without asking);
 `close_document` closes it — unsaved changes are lost, there is no confirmation
 dialog over RPC, so save first when the work must be kept. `reload_document`
 (the existing tool) re-reads a file changed outside the GUI process.
+
+## Search, arrays and appearance
+
+`find_objects` is a read-only query: it returns every object matching all the
+provided filters (exact `type_id`, a `name_contains` substring, `has_shape`,
+`volume_min`/`volume_max`) and reports the total count and whether `limit`
+truncated the results. Objects without a Shape are excluded once a volume
+filter is set.
+
+`create_array` builds a `use_link=False` Draft array — a plain
+`Part::FeaturePython` object that boolean operations can consume directly.
+Linear arrays take per-axis `count_x`/`count_y`/`count_z` and 3-number
+`spacing_*` vectors; polar arrays take `count`, `angle` in degrees and an
+optional `center`. `fuse=True` merges the copies into a single solid. The base
+object is left untouched.
+
+`set_appearance` changes an object's ViewObject — `color` (RGB or RGBA,
+components 0-1), `transparency` (0-100), `line_color` and `line_width`; at
+least one field is required. ViewObject exists only in the FreeCAD GUI
+process, so this tool reports an error for headless documents, and geometry is
+never touched.
 
 ## Property and error contracts
 

@@ -11,6 +11,16 @@ upstream version they are based on.
 
 ## [Unreleased]
 
+### Added
+
+- `find_objects`: search for objects in a document by type, name, shape, or volume.
+- `create_array`: create linear and polar Draft arrays from an existing object, with an optional fuse into a single solid.
+- `set_appearance`: set an object's colour, transparency, line colour and line width (GUI only).
+
+### Changed
+
+- RPC protocol version bumped to 8.
+
 ## [0.2.0] - 2026-12-07
 
 First release of this fork. Based on upstream neka-nat/freecad-mcp v0.1.33+ and
