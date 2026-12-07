@@ -16,7 +16,7 @@ upstream version they are based on.
 - `boolean_operation`: combine, subtract or intersect solids into a new Part object (fuse/common take N shapes; cut fuses extra tools first, since `Part::Cut` is binary).
 - `fillet` and `chamfer`: round or bevel solid edges from 0-based edge indices, validated against the real edge count, with a topological-naming warning in the reply.
 - `add_drawing_section`: add a TechDraw section view cut from an existing drawing view.
-- `add_bom`: add a bill-of-materials table to a drawing page, backed by a spreadsheet and auto-collected from the document's solids or given explicitly.
+- `add_drawing_bom`: add a bill-of-materials table to a drawing page, backed by a spreadsheet and auto-collected from the document's solids or given explicitly.
 
 ### Changed
 
