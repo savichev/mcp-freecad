@@ -1,0 +1,47 @@
+# Changelog
+
+All notable changes to this project are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/freecad-mcp)
+(MIT). Release notes below describe the changes this fork carries on top of the
+upstream version they are based on.
+
+## [Unreleased]
+
+## [0.2.0] - 2026-12-07
+
+First release of this fork. Based on upstream neka-nat/freecad-mcp v0.1.33+ and
+adds RPC protocol 7.
+
+### Added
+
+- TechDraw integration: `create_drawing_page` builds a drawing page with projected
+  views, and `export_drawing` exports it to DXF, SVG, or PDF.
+- `get_mass_properties` reports volume, area, centre of mass, bounding box, the
+  matrix of inertia, and validity flags, with an optional pairwise interference
+  check.
+- File transfer: `import_file` (STEP/IGES/BREP/STL/OBJ/3MF/PLY) and
+  `export_objects` (STEP/IGES/BREP/STL/OBJ/3MF).
+- Document lifecycle: `save_document`, `save_document_as`, and `close_document`.
+- Parametric tooling: `get_spreadsheet`, `set_spreadsheet`, and `set_expression`
+  for spreadsheet-backed designs.
+- Russian user documentation under `docs/ru/` and `README.ru.md`.
+- Container image publishing to GitHub Container Registry on version tags.
+
+### Changed
+
+- Repository and registry links point to `savichev/mcp-freecad`.
+- Package maintainer set to Alexandr Savichev.
+
+### Fixed
+
+- Restricted mode now blocks the `get_spreadsheet` method.
+- Measurement code uses the correct `BoundBox` field names.
+
+## [0.1.33] - upstream baseline
+
+Imported from neka-nat/freecad-mcp v0.1.33+ (server, addon, tests, docs). See the
+upstream repository for its changelog.
