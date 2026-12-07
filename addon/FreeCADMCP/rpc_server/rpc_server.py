@@ -742,7 +742,6 @@ class FreeCADRPC:
 
     def save_document(self, doc_name: str) -> dict[str, Any]:
         """Write a saved document back to its file."""
-        self._require_method("save_document")
         res = self._dispatch_gui(
             lambda: self._save_document_gui(doc_name),
             operation_name="save_document",
@@ -764,7 +763,6 @@ class FreeCADRPC:
 
     def close_document(self, doc_name: str) -> dict[str, Any]:
         """Close an open document; unsaved changes are lost."""
-        self._require_method("close_document")
         res = self._dispatch_gui(
             lambda: self._close_document_gui(doc_name),
             operation_name="close_document",
