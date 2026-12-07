@@ -269,8 +269,10 @@ class FreeCADConnection:
     def create_sketch(
         self, doc_name: str, name: str, geometry: list[Any],
         constraints: list[Any] | None = None, attachment: Any = None,
+        body_name: str | None = None,
     ) -> dict[str, Any]:
-        return self._call("create_sketch", doc_name, name, geometry, constraints, attachment)
+        return self._call("create_sketch", doc_name, name, geometry, constraints,
+                          attachment, body_name)
 
     def create_assembly(
         self, doc_name: str, name: str, members: list[Any] | None = None,
@@ -322,6 +324,42 @@ class FreeCADConnection:
         x: float | None = None, y: float | None = None, sheet_name: str | None = None,
     ) -> dict[str, Any]:
         return self._call("add_drawing_bom", doc_name, page_name, items, x, y, sheet_name)
+
+    def create_body(self, doc_name: str, name: str) -> dict[str, Any]:
+        return self._call("create_body", doc_name, name)
+
+    def create_pad(
+        self, doc_name: str, body_name: str, profile: str, length: float,
+        reversed: bool = False, midplane: bool = False, name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_pad", doc_name, body_name, profile, length,
+                          reversed, midplane, name)
+
+    def create_pocket(
+        self, doc_name: str, body_name: str, profile: str, length: float,
+        reversed: bool = False, midplane: bool = False, name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_pocket", doc_name, body_name, profile, length,
+                          reversed, midplane, name)
+
+    def create_revolution(
+        self, doc_name: str, body_name: str, profile: str, axis_name: str = "V_Axis",
+        angle: float = 360.0, reversed: bool = False,
+        midplane: bool = False, name: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_revolution", doc_name, body_name, profile,
+                          axis_name, angle, reversed, midplane, name)
+
+    def measure_distance(
+        self, doc_name: str, object1: str, object2: str,
+    ) -> dict[str, Any]:
+        return self._call("measure_distance", doc_name, object1, object2)
+
+    def measure_angle(
+        self, doc_name: str, object1: str, object2: str,
+        sub1: Any = None, sub2: Any = None,
+    ) -> dict[str, Any]:
+        return self._call("measure_angle", doc_name, object1, object2, sub1, sub2)
 
     def insert_part_from_library(self, relative_path: str) -> dict[str, Any]:
         return self._call("insert_part_from_library", relative_path)

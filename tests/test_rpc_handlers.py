@@ -89,6 +89,14 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
             "measurements": types.SimpleNamespace(
                 shape_report=lambda _shape: {},
                 interference_pairs=lambda _entries: [],
+                measure_distance=lambda *_args: None,
+                measure_angle=lambda *_args: None,
+            ),
+            "part_design": types.SimpleNamespace(
+                create_body=lambda *_args: None,
+                create_pad=lambda *_args: None,
+                create_pocket=lambda *_args: None,
+                create_revolution=lambda *_args: None,
             ),
             "sheets": types.SimpleNamespace(
                 read_sheet=lambda _sheet: {},

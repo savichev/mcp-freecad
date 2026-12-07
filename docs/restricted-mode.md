@@ -9,7 +9,7 @@ operations. It is enforced by the FreeCAD addon as well as the MCP server.
 ## Enable on both sides
 
 Update both the MCP server and `addon/FreeCADMCP` to a version supporting RPC
-protocol 10. Stop the RPC listener before changing its configuration.
+protocol 11. Stop the RPC listener before changing its configuration.
 
 In FreeCAD's user application data directory (shown by
 `FreeCAD.getUserAppDataDir()` in its Python console), edit
@@ -56,13 +56,14 @@ tool even when the addon is restricted.
 | Object properties | Numeric dimensions/angles, `Label`, and structured `Placement` (`Base`, `Rotation`) |
 | Read objects and views | Only documents in scope; screenshots require the displayed document to be in scope |
 | Mass properties | Read-only measurements of in-scope documents |
+| Inter-object measurement | `measure_distance` and `measure_angle` measure in-scope objects, read-only |
 | Save/close documents | `save_document` and `close_document` for in-scope documents only |
 | Placement | `set_placement` moves/rotates in-scope objects, keeping unspecified parts |
 | Solid modelling | `boolean_operation`, `fillet` and `chamfer` combine solids and treat edges in in-scope documents; the Part composites they create stay read-only |
 | RPC/task status | Health plus late mutation results belonging to this listener |
 | Python, including async and headless | Disabled and hidden from MCP discovery |
 | FEM, parts library, reload | Disabled and hidden from MCP discovery |
-| Drawings, dimensions/annotations, section views, BOM, sketches, assemblies, links, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
+| Drawings, dimensions/annotations, section views, BOM, sketches, Part Design bodies/features, assemblies, links, file import/export, save-as, spreadsheets, expressions | Disabled and hidden from MCP discovery |
 
 Dimensions and angles must be finite numbers with absolute value at most
 1,000,000; dimensions cannot be negative. Unit-expression strings, arbitrary

@@ -9,6 +9,22 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.6.0] - 2026-12-07
+
+### Added
+
+- `create_body`: create an empty Part Design body.
+- `create_pad` / `create_pocket`: extrude or cut a body profile sketch (Part::Fillet-style chaining is automatic via `body.addObject`).
+- `create_revolution`: revolve a body profile sketch around a sketch axis (`axis_name` V_Axis/H_Axis/N_Axis wired to `ReferenceAxis`).
+- `measure_distance`: minimum distance between two object shapes with closest points.
+- `measure_angle`: angle between two objects via face normals or edge tangents, with optional 0-based `FaceN`/`EdgeN` sub-elements.
+- `create_sketch` accepts `body_name` to place the sketch inside a Part Design body as a feature profile.
+
+### Changed
+
+- RPC protocol version bumped to 11.
+- Restricted mode: Part Design tools are blocked like the rest of the parametric modelling family; inter-object measurement is scoped (read-only, like mass properties).
+
 ## [0.5.0] - 2026-12-07
 
 ### Added

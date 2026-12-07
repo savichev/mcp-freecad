@@ -62,11 +62,11 @@ def test_add_drawing_annotation_dispatches_to_module(rpc_module, monkeypatch) ->
 def test_create_sketch_dispatches_to_module(rpc_module, monkeypatch) -> None:
     captured = {}
 
-    def fake(doc, name, geometry, constraints, attachment):
-        captured.update(name=name, geometry=geometry)
+    def fake(doc, name, geometry, constraints, attachment, body_name=None):
+        captured.update(name=name, geometry=geometry, body_name=body_name)
         return {"success": True, "sketch_name": "Sketch", "geometry_count": len(geometry),
                 "constraint_count": 0, "fully_constrained": False, "dof": 4,
-                "solve_status": 0, "mutation_outcome": "completed"}
+                "solve_status": 0, "body_name": None, "mutation_outcome": "completed"}
 
     monkeypatch.setattr(rpc_module, "_create_sketch", fake)
     _install_document(rpc_module)
@@ -74,7 +74,7 @@ def test_create_sketch_dispatches_to_module(rpc_module, monkeypatch) -> None:
     geo = [{"type": "line", "start": [0, 0], "end": [1, 1]}]
     result = rpc.create_sketch("Doc", "Sketch", geo)
     assert result["success"] is True and result["sketch_name"] == "Sketch"
-    assert captured == {"name": "Sketch", "geometry": geo}
+    assert captured == {"name": "Sketch", "geometry": geo, "body_name": None}
 
 
 def test_create_assembly_dispatches_to_module(rpc_module, monkeypatch) -> None:

@@ -59,6 +59,8 @@ from rpc_server.file_transfer import (
 )
 from rpc_server.measurements import (
     interference_pairs as _interference_pairs,
+    measure_angle as _measure_angle,
+    measure_distance as _measure_distance,
     shape_report as _shape_report,
 )
 from rpc_server.sheets import read_sheet as _read_sheet, write_cells as _write_cells
@@ -66,6 +68,12 @@ from rpc_server.search import filter_objects as _filter_objects
 from rpc_server.arrays import create_array as _create_draft_array
 from rpc_server.appearance import apply_appearance as _apply_appearance
 from rpc_server.sketches import create_sketch as _create_sketch
+from rpc_server.part_design import (
+    create_body as _create_body,
+    create_pad as _create_pad,
+    create_pocket as _create_pocket,
+    create_revolution as _create_revolution,
+)
 from rpc_server.assemblies import (
     create_assembly as _create_assembly,
     create_link as _create_link,
@@ -975,18 +983,98 @@ class FreeCADRPC:
     def create_sketch(
         self, doc_name: str, name: str, geometry: list[Any],
         constraints: list[Any] | None = None, attachment: Any = None,
+        body_name: str | None = None,
     ) -> dict[str, Any]:
         """Create a Sketcher sketch with geometry and constraints."""
         self._require_method("create_sketch")
         res = self._dispatch_gui(
             lambda: self._create_sketch_gui(
-                doc_name, name, geometry, constraints, attachment,
+                doc_name, name, geometry, constraints, attachment, body_name,
             ),
             operation_name="create_sketch",
         )
         if isinstance(res, dict) and res.get("success"):
             return res
         return _err(res)
+
+    def create_body(self, doc_name: str, name: str) -> dict[str, Any]:
+        """Create a Part Design Body."""
+        self._require_method("create_body")
+        res = self._dispatch_gui(
+            lambda: self._create_body_gui(doc_name, name),
+            operation_name="create_body",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def create_pad(
+        self, doc_name: str, body_name: str, profile: str, length: float,
+        reversed: bool = False, midplane: bool = False,
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """Extrude a Body profile sketch into a solid Pad."""
+        self._require_method("create_pad")
+        res = self._dispatch_gui(
+            lambda: self._create_pad_gui(
+                doc_name, body_name, profile, length, reversed, midplane, name),
+            operation_name="create_pad",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def create_pocket(
+        self, doc_name: str, body_name: str, profile: str, length: float,
+        reversed: bool = False, midplane: bool = False,
+        name: str | None = None,
+    ) -> dict[str, Any]:
+        """Cut a Body profile sketch out of the existing solid (Pocket)."""
+        self._require_method("create_pocket")
+        res = self._dispatch_gui(
+            lambda: self._create_pocket_gui(
+                doc_name, body_name, profile, length, reversed, midplane, name),
+            operation_name="create_pocket",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def create_revolution(
+        self, doc_name: str, body_name: str, profile: str, axis_name: str = "V_Axis",
+        angle: float = 360.0, reversed: bool = False,
+        midplane: bool = False, name: str | None = None,
+    ) -> dict[str, Any]:
+        """Revolve a Body profile sketch around a sketch axis into a solid."""
+        self._require_method("create_revolution")
+        res = self._dispatch_gui(
+            lambda: self._create_revolution_gui(
+                doc_name, body_name, profile, axis_name, angle, reversed,
+                midplane, name),
+            operation_name="create_revolution",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
+    def measure_distance(
+        self, doc_name: str, object1: str, object2: str,
+    ) -> dict[str, Any]:
+        """Minimum distance between two object shapes."""
+        return _query_on_gui(
+            lambda: self._measure_distance_gui(doc_name, object1, object2),
+            "measure_distance", self._generation,
+        )
+
+    def measure_angle(
+        self, doc_name: str, object1: str, object2: str,
+        sub1: Any = None, sub2: Any = None,
+    ) -> dict[str, Any]:
+        """Angle between two objects via face normals or edge tangents."""
+        return _query_on_gui(
+            lambda: self._measure_angle_gui(doc_name, object1, object2, sub1, sub2),
+            "measure_angle", self._generation,
+        )
 
     def create_assembly(
         self, doc_name: str, name: str, members: list[Any] | None = None,
@@ -1387,14 +1475,76 @@ class FreeCADRPC:
 
     def _create_sketch_gui(
         self, doc_name: str, name: str, geometry: list[Any],
-        constraints: Any, attachment: Any,
+        constraints: Any, attachment: Any, body_name: str | None = None,
     ) -> dict[str, Any]:
         try:
             doc = FreeCAD.getDocument(doc_name)
         except Exception as exc:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         self._policy.require_document(doc)
-        return _create_sketch(doc, name, geometry, constraints, attachment)
+        return _create_sketch(doc, name, geometry, constraints, attachment, body_name)
+
+    def _create_body_gui(self, doc_name: str, name: str) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_body(doc, name)
+
+    def _create_pad_gui(
+        self, doc_name: str, body_name: str, profile: str, length: float,
+        reversed: bool, midplane: bool, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_pad(doc, body_name, profile, length, reversed, midplane, name)
+
+    def _create_pocket_gui(
+        self, doc_name: str, body_name: str, profile: str, length: float,
+        reversed: bool, midplane: bool, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_pocket(doc, body_name, profile, length, reversed, midplane, name)
+
+    def _create_revolution_gui(
+        self, doc_name: str, body_name: str, profile: str, axis_name: str,
+        angle: float, reversed: bool, midplane: bool, name: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _create_revolution(
+            doc, body_name, profile, axis_name, angle, reversed, midplane, name)
+
+    def _measure_distance_gui(
+        self, doc_name: str, object1: str, object2: str,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _measure_distance(doc, object1, object2)
+
+    def _measure_angle_gui(
+        self, doc_name: str, object1: str, object2: str, sub1: Any, sub2: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _measure_angle(doc, object1, object2, sub1, sub2)
 
     def _create_assembly_gui(
         self, doc_name: str, name: str, members: Any,

@@ -21,6 +21,10 @@
 | `boolean_operation` | Combine, subtract or intersect solids into a new Part object. |
 | `fillet` | Round the edges of a solid. |
 | `chamfer` | Bevel the edges of a solid. |
+| `create_body` | Create an empty Part Design body. |
+| `create_pad` | Extrude a body profile sketch into a solid. |
+| `create_pocket` | Cut a body profile sketch out of the existing solid. |
+| `create_revolution` | Revolve a body profile sketch around a sketch axis. |
 | `edit_object` | Edit an object's properties. |
 | `delete_object` | Delete an object from a document. |
 | `get_objects` | Get all objects in a document. |
@@ -29,6 +33,8 @@
 | `get_view` | Get a screenshot of the active view. |
 | `set_appearance` | Set an object's colour, transparency, line colour and width (GUI only). |
 | `get_mass_properties` | Measure shapes: volume, area, centre of mass, inertia, bounding box, optional pairwise interference. |
+| `measure_distance` | Minimum distance between two object shapes, with closest points. |
+| `measure_angle` | Angle between two objects via face normals or edge tangents. |
 | `create_drawing_page` | Create a TechDraw drawing page with projected views of existing objects. |
 | `export_drawing` | Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine. |
 | `add_drawing_dimension` | Add a dimension (distance/radius/diameter/angle) to a TechDraw view. |
@@ -61,7 +67,8 @@ children that deliberately detach from the process group may survive.
 ## Screenshot options
 
 The following tools return optional screenshots: `create_object`, `create_array`,
-`boolean_operation`, `fillet`, `chamfer`, `edit_object`, `set_appearance`,
+`boolean_operation`, `fillet`, `chamfer`, `create_body`, `create_pad`,
+`create_pocket`, `create_revolution`, `edit_object`, `set_appearance`,
 `delete_object`, `execute_code`, `insert_part_from_library`, `get_objects`,
 `get_object`, `find_objects`, and `run_fem_analysis`.
 
@@ -180,6 +187,25 @@ for a variable fillet/chamfer. Edge references are topological: if the base
 shape changes later, the treated edges may move or the feature may fail to
 recompute -- the reply carries that warning.
 
+## Part Design
+
+`create_body` creates an empty `PartDesign::Body` -- the container for
+sketch-based solid features. `create_pad` extrudes a profile sketch into a
+solid, `create_pocket` cuts one out, and `create_revolution` revolves one
+around a sketch axis. `profile` must be a `Sketcher::SketchObject` inside the
+same body; create it with `create_sketch(..., body_name=...)` (see below).
+`length` is the extrusion/cut depth; `reversed` flips the direction and
+`midplane` works symmetrically around the sketch plane. For a pocket with the
+sketch on the profile plane, `reversed=True` cuts into the material.
+
+A feature chains onto the body automatically (`body.addObject` wires
+`BaseFeature`/`Tip`), so several features can be stacked in one body.
+`create_revolution` takes `axis_name` -- `V_Axis`, `H_Axis` or `N_Axis`
+(default `V_Axis`) -- which is wired to the feature's `ReferenceAxis`; the
+profile must sit off the axis and in a plane that contains it (for a torus,
+rotate the sketch so its plane holds the axis). `angle` is the sweep in
+degrees, in (0, 360].
+
 ## Sketches
 
 `create_sketch` builds a `Sketcher::SketchObject` from a declarative spec in one
@@ -201,7 +227,9 @@ Each `constraints` entry binds geometries by index (`geo`/`geo1`/`geo2`, where
 whether the sketch is fully constrained; a non-zero solver status carries a
 warning about redundant or conflicting constraints. An optional `attachment`
 (`{"object": name, "subelement": "Face1" or "", "map_mode": "FlatFace"}`) maps
-the sketch onto a plane or face.
+the sketch onto a plane or face. The optional `body_name` places the sketch
+inside a `PartDesign::Body`, which is what Part Design features expect as a
+profile (see Part Design above).
 
 ## Assemblies and placements
 
@@ -224,6 +252,13 @@ a material density, which documents do not carry by default; derive it as
 volume x density. With `check_interference: true` every pair of measured shapes
 is checked for overlap and interfering pairs are reported with their shared
 volume and minimum distance — the check is O(n^2), so keep the selection small.
+
+`measure_distance` reports the minimum distance between two object shapes plus
+the closest point pairs (a planar gap can yield several pairs). `measure_angle`
+reports the angle in degrees between two objects: by default between the
+normals of each object's first face, or between explicit sub-elements passed
+as `sub1`/`sub2` (`"Face2"`/`"Edge3"`, 0-based) — faces contribute their
+normal, edges their tangent. Both are read-only.
 
 ## File import and export
 
