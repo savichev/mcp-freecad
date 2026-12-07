@@ -1,10 +1,10 @@
 {
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
-  "name": "io.github.neka-nat/freecad-mcp",
+  "name": "io.github.savichev/mcp-freecad",
   "title": "FreeCAD MCP",
   "description": "Control FreeCAD from MCP clients: create and edit models, run Python and FEM analyses.",
   "repository": {
-    "url": "https://github.com/neka-nat/freecad-mcp",
+    "url": "https://github.com/savichev/mcp-freecad",
     "source": "github"
   },
   "version": "0.2.0",

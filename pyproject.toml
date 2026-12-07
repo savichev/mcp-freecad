@@ -20,9 +20,9 @@ dependencies = [
 ]
 
 [project.urls]
-Repository = "https://github.com/neka-nat/freecad-mcp"
-Documentation = "https://github.com/neka-nat/freecad-mcp/tree/main/docs"
-Issues = "https://github.com/neka-nat/freecad-mcp/issues"
+Repository = "https://github.com/savichev/mcp-freecad"
+Documentation = "https://github.com/savichev/mcp-freecad/tree/main/docs"
+Issues = "https://github.com/savichev/mcp-freecad/issues"
 
 [project.scripts]
 freecad-mcp = "freecad_mcp.server:main"
