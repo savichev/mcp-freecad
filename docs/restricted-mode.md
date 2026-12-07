@@ -1,6 +1,6 @@
 # Restricted mode
 
-[Back to README](../README.md) · [Configuration](configuration.md)
+[Back to README](../README.md) · [Configuration](configuration.md) · [Русский](ru/restricted-mode.md)
 
 The default **trusted mode** keeps the existing tools, including Python execution.
 Choose **restricted mode** when an MCP client should use a small set of typed CAD

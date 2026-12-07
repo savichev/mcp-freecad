@@ -1,6 +1,6 @@
 # Demos and examples
 
-[Back to README](../README.md) · [Installation](installation.md) · [Tools](tools.md)
+[Back to README](../README.md) · [Installation](installation.md) · [Tools](tools.md) · [Русский](ru/examples.md)
 
 ## Design demos
 

@@ -1,6 +1,6 @@
 # Code execution
 
-[Back to README](../README.md) · [Tools](tools.md) · [Configuration](configuration.md)
+[Back to README](../README.md) · [Tools](tools.md) · [Configuration](configuration.md) · [Русский](ru/execution.md)
 
 ## Choose an execution mode
 
