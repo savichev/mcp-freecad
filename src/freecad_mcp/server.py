@@ -29,7 +29,11 @@ from .http_transport import (
 )
 from .operations import (
     add_drawing_annotation_operation,
+    add_drawing_bom_operation,
     add_drawing_dimension_operation,
+    add_drawing_section_operation,
+    boolean_operation_operation,
+    chamfer_operation,
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
@@ -45,6 +49,7 @@ from .operations import (
     execute_code_operation,
     export_drawing_operation,
     export_objects_operation,
+    fillet_operation,
     find_objects_operation,
     get_object_operation,
     get_objects_operation,
@@ -101,6 +106,9 @@ RESTRICTED_TOOLS = frozenset({
     # containers/links introduce non-primitive or advanced parametric objects.
     "add_drawing_dimension", "add_drawing_annotation",
     "create_sketch", "create_assembly", "create_link",
+    # Protocol 10: section views and BOM spreadsheets are advanced TechDraw
+    # tooling; boolean/fillet/chamfer stay scoped (native Part composites).
+    "add_drawing_section", "add_drawing_bom",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -1647,6 +1655,235 @@ def set_placement(
         rotation,
         include_screenshot,
         view_name,
+    )
+
+
+@tool
+def boolean_operation(
+    ctx: Context,
+    doc_name: str,
+    operation: str,
+    objects: list[str],
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Combine, subtract or intersect solids into a new Part object.
+
+    ``operation`` is ``fuse`` (union), ``cut`` (base minus tools) or ``common``
+    (intersection). ``objects`` names the inputs: ``fuse``/``common`` combine
+    all of them; ``cut`` takes the first as the base and the rest as tools
+    (extra tools are fused first, since ``Part::Cut`` is binary). The result is
+    a new object; the inputs stay in the document.
+
+    Args:
+        doc_name: The document containing the input objects.
+        operation: One of "fuse", "cut", "common".
+        objects: Object names to combine (at least two).
+        name: Optional name for the result object.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the result object name, plus a screenshot.
+    """
+    return boolean_operation_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        operation,
+        objects,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def fillet(
+    ctx: Context,
+    doc_name: str,
+    object_name: str,
+    edges: list[int],
+    radius: float,
+    radius2: float | None = None,
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Round the given edges of a solid (Part::Fillet).
+
+    ``edges`` are 0-based edge indices of ``object_name`` (positions in its
+    ``Shape.Edges``); each must be within range. ``radius`` is the fillet radius
+    in model units, ``radius2`` optionally a second radius for a variable
+    fillet. Edge references are topological: if the base shape changes later,
+    the treated edges may move.
+
+    Args:
+        doc_name: The document containing the object.
+        object_name: The solid to round.
+        edges: 0-based edge indices to round.
+        radius: Fillet radius (positive).
+        radius2: Optional second radius for a variable fillet.
+        name: Optional name for the fillet object.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the fillet name and edges, plus a screenshot.
+    """
+    return fillet_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        object_name,
+        edges,
+        radius,
+        radius2,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def chamfer(
+    ctx: Context,
+    doc_name: str,
+    object_name: str,
+    edges: list[int],
+    distance: float,
+    distance2: float | None = None,
+    name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Bevel the given edges of a solid (Part::Chamfer).
+
+    ``edges`` are 0-based edge indices of ``object_name`` (positions in its
+    ``Shape.Edges``); each must be within range. ``distance`` is the chamfer
+    distance in model units, ``distance2`` optionally a second distance for a
+    variable chamfer. Edge references are topological: if the base shape
+    changes later, the treated edges may move.
+
+    Args:
+        doc_name: The document containing the object.
+        object_name: The solid to bevel.
+        edges: 0-based edge indices to bevel.
+        distance: Chamfer distance (positive).
+        distance2: Optional second distance for a variable chamfer.
+        name: Optional name for the chamfer object.
+        include_screenshot: Whether to return a screenshot (default True).
+        view_name: Screenshot orientation (default "Isometric").
+
+    Returns:
+        A message with the chamfer name and edges, plus a screenshot.
+    """
+    return chamfer_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        object_name,
+        edges,
+        distance,
+        distance2,
+        name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def add_drawing_section(
+    ctx: Context,
+    doc_name: str,
+    page_name: str,
+    base_view_name: str,
+    direction: dict[str, Any] | list[float],
+    origin: dict[str, Any] | list[float],
+    symbol: str | None = None,
+    section_direction: str | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    scale: float | None = None,
+) -> list[TextContent]:
+    """Add a TechDraw section view cut from an existing DrawViewPart.
+
+    ``direction`` is the cutting-plane normal and ``origin`` a point on the
+    plane; both are 3D vectors as {"x","y","z"} or [x, y, z]. For a clean
+    section the normal must not be parallel to the base view's XDirection.
+    ``section_direction`` optionally picks the section-arrow enum
+    (Right/Left/Up/Down/Aligned). The section renders on the page and in
+    DXF/SVG/PDF export.
+
+    Args:
+        doc_name: The document containing the page and view.
+        page_name: The TechDraw page to add the section to.
+        base_view_name: The DrawViewPart to section.
+        direction: Cutting-plane normal (3D vector).
+        origin: Point on the cutting plane (3D vector).
+        symbol: Optional section symbol/label (e.g. "A").
+        section_direction: Optional enum: Right, Left, Up, Down, Aligned.
+        x: Optional X position on the page.
+        y: Optional Y position on the page.
+        scale: Optional positive scale (custom).
+
+    Returns:
+        A message with the section view name.
+    """
+    return add_drawing_section_operation(
+        get_freecad_connection(),
+        doc_name,
+        page_name,
+        base_view_name,
+        direction,
+        origin,
+        symbol,
+        section_direction,
+        x,
+        y,
+        scale,
+    )
+
+
+@tool
+def add_drawing_bom(
+    ctx: Context,
+    doc_name: str,
+    page_name: str,
+    items: list[dict[str, Any]] | None = None,
+    x: float | None = None,
+    y: float | None = None,
+    sheet_name: str | None = None,
+) -> list[TextContent]:
+    """Add a bill-of-materials table to a drawing page.
+
+    A spreadsheet is filled with the rows and shown through a
+    DrawViewSpreadsheet on the page. ``items`` is a list of row objects with
+    optional ``position``/``name``/``quantity``/``volume`` keys; when omitted,
+    rows are collected from the document's solid objects (grouped by label,
+    with quantities and summed volumes). The spreadsheet lives on the FreeCAD
+    host, like every other drawing object.
+
+    Args:
+        doc_name: The document containing the page.
+        page_name: The TechDraw page to add the BOM to.
+        items: Optional explicit rows; omit to auto-collect from the document.
+        x: Optional X position on the page.
+        y: Optional Y position on the page.
+        sheet_name: Optional name for the backing spreadsheet.
+
+    Returns:
+        A message with the BOM view name, row count and sheet name.
+    """
+    return add_drawing_bom_operation(
+        get_freecad_connection(),
+        doc_name,
+        page_name,
+        items,
+        x,
+        y,
+        sheet_name,
     )
 
 

@@ -18,6 +18,9 @@
 | `create_assembly` | Create an App::Part assembly container, optionally grouping existing objects. |
 | `create_link` | Create an App::Link placed copy of an existing object. |
 | `set_placement` | Set an object's placement (position and/or rotation). |
+| `boolean_operation` | Combine, subtract or intersect solids into a new Part object. |
+| `fillet` | Round the edges of a solid. |
+| `chamfer` | Bevel the edges of a solid. |
 | `edit_object` | Edit an object's properties. |
 | `delete_object` | Delete an object from a document. |
 | `get_objects` | Get all objects in a document. |
@@ -30,6 +33,8 @@
 | `export_drawing` | Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine. |
 | `add_drawing_dimension` | Add a dimension (distance/radius/diameter/angle) to a TechDraw view. |
 | `add_drawing_annotation` | Add note/label annotations to a TechDraw page (multi-line splits per line). |
+| `add_drawing_section` | Add a TechDraw section view cut from an existing drawing view. |
+| `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
 | `import_file` | Import STEP/IGES/BREP/STL/OBJ/3MF/PLY files into a document. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -56,9 +61,9 @@ children that deliberately detach from the process group may survive.
 ## Screenshot options
 
 The following tools return optional screenshots: `create_object`, `create_array`,
-`edit_object`, `set_appearance`, `delete_object`, `execute_code`,
-`insert_part_from_library`, `get_objects`, `get_object`, `find_objects`, and
-`run_fem_analysis`.
+`boolean_operation`, `fillet`, `chamfer`, `edit_object`, `set_appearance`,
+`delete_object`, `execute_code`, `insert_part_from_library`, `get_objects`,
+`get_object`, `find_objects`, and `run_fem_analysis`.
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
@@ -142,6 +147,38 @@ on the page and in exports; it is not returned.
 a list of lines; multi-line text becomes one annotation per line, because DXF
 export keeps only the first line of a multi-line annotation. With `y` set,
 multiple lines stack downwards.
+
+`add_drawing_section` adds a `TechDraw::DrawViewSection` cut from an existing
+`DrawViewPart`. `direction` is the cutting-plane normal and `origin` a point on
+the plane (both 3D vectors). For a clean section the normal must not be parallel
+to the base view's `XDirection` -- TechDraw then fails to build the section
+coordinate system; a normal perpendicular to both the view direction and
+`XDirection` is the safe choice. `section_direction` optionally picks the
+section-arrow enum (Right/Left/Up/Down/Aligned) and `symbol` labels the section.
+
+`add_drawing_bom` adds a bill-of-materials table: a `Spreadsheet::Sheet` is filled and
+shown on the page through a `TechDraw::DrawViewSpreadsheet`. `items` is a list
+of row objects with optional `position`/`name`/`quantity`/`volume` keys; when
+omitted, rows are collected from the document's solid objects (grouped by label,
+with quantities and summed volumes). The spreadsheet lives on the FreeCAD
+machine, like every other drawing object.
+
+## Solid modelling
+
+`boolean_operation` combines existing solids into a new object: `fuse` (union),
+`cut` (base minus tools) or `common` (intersection). `objects` names the inputs
+-- `fuse`/`common` combine all of them, `cut` takes the first as the base and
+the rest as tools (extra tools are fused first, since `Part::Cut` is binary).
+The result is a new `Part::MultiFuse`/`Part::MultiCommon`/`Part::Cut` object;
+the inputs stay in the document.
+
+`fillet` and `chamfer` round or bevel the edges of a solid (`Part::Fillet` /
+`Part::Chamfer`). `edges` takes 0-based edge indices of the object (positions in
+its `Shape.Edges`), each validated against the real edge count. `radius`
+(`distance`) is the size in model units, and `radius2` (`distance2`) is optional
+for a variable fillet/chamfer. Edge references are topological: if the base
+shape changes later, the treated edges may move or the feature may fail to
+recompute -- the reply carries that warning.
 
 ## Sketches
 

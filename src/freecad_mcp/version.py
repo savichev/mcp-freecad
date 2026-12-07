@@ -17,7 +17,9 @@ from typing import Any
 # Protocol 8 adds object search, Draft arrays and appearance control.
 # Protocol 9 adds TechDraw dimensions/annotations, Sketcher sketches and
 # assembly (App::Part / App::Link / placement) methods.
-PROTOCOL_VERSION = 9
+# Protocol 10 adds boolean operations, fillet/chamfer edge treatments,
+# TechDraw section views and BOM spreadsheets.
+PROTOCOL_VERSION = 10
 
 try:
     __version__ = version("freecad-mcp")
