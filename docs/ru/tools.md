@@ -41,7 +41,7 @@
 | `add_drawing_annotation` | Добавить примечания/надписи на лист TechDraw (многострочный текст дробится по строкам). |
 | `add_drawing_section` | Добавить разрез TechDraw, выполненный по существующему виду чертежа. |
 | `add_drawing_bom` | Добавить таблицу спецификации (BOM) на лист чертежа. |
-| `import_file` | Импортировать файлы STEP/IGES/BREP/STL/OBJ/3MF/PLY в документ. |
+| `import_file` | Импортировать файлы STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY в документ. |
 | `export_objects` | Экспортировать объекты документа в файлы STEP/IGES/BREP/STL/OBJ/3MF. |
 | `get_spreadsheet` | Прочитать ячейки таблицы: значения, формулы и алиасы. |
 | `set_spreadsheet` | Записать ячейки таблицы: значения или формулы `=`. |
@@ -268,11 +268,12 @@ geo2, pos2}`, `horizontal`/`vertical {geo}`, `parallel`/`perpendicular`/`equal
 
 ## Импорт и экспорт файлов
 
-`import_file` читает STEP (.step/.stp), IGES (.iges/.igs), BREP (.brep), STL
-(.stl), OBJ (.obj), 3MF (.3mf) или PLY (.ply) с машины FreeCAD в открытый
-документ; CAD-форматы импортируются как объекты Part, mesh-форматы — как
-объекты Mesh. `export_objects` записывает выбранные объекты обратно в файл тех
-же семейств: STEP/IGES/BREP требуют Part-фигуры; STL/OBJ/3MF принимают
+`import_file` читает STEP (.step/.stp), IGES (.iges/.igs), BREP (.brep), DXF
+(.dxf), STL (.stl), OBJ (.obj), 3MF (.3mf) или PLY (.ply) с машины FreeCAD в
+открытый документ; CAD-форматы импортируются как объекты Part, DXF — как 2D
+геометрия Draft (линии, окружности, дуги) вместе со своими слоями, mesh-форматы
+— как объекты Mesh. `export_objects` записывает выбранные объекты обратно в
+файл тех же семейств: STEP/IGES/BREP требуют Part-фигуры; STL/OBJ/3MF принимают
 Mesh-объекты и автоматически триангулируют Part-фигуры (линейное отклонение
 0,1 мм). `format` перекрывает расширение, выведенное из пути. Оба инструмента
 сообщают путь и размер файла; файлы живут на машине FreeCAD, а не на стороне

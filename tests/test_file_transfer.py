@@ -69,6 +69,7 @@ def cad_stubs(monkeypatch: pytest.MonkeyPatch) -> dict:
 @pytest.mark.parametrize("name,expected", [
     ("model.step", "cad"), ("model.stp", "cad"), ("model.iges", "cad"),
     ("model.igs", "cad"), ("model.brep", "cad"),
+    ("model.dxf", "dxf"),
     ("model.stl", "mesh"), ("model.obj", "mesh"), ("model.3mf", "mesh"), ("model.ply", "mesh"),
 ])
 def test_classify_import_by_extension(monkeypatch, cad_stubs, tmp_path, name, expected) -> None:
@@ -113,6 +114,28 @@ def test_import_cad_and_mesh_dispatch(monkeypatch, cad_stubs, tmp_path) -> None:
     assert calls["part_insert"] == [(str(brep), "Doc")]
     assert calls["import_insert"] == [(str(step), "Doc")]
     assert calls["mesh_insert"] == [(str(stl), "Doc")]
+
+
+def test_import_dxf_dispatch(monkeypatch, cad_stubs, tmp_path) -> None:
+    transfer = load_transfer(monkeypatch, cad_stubs["stubs"])
+    dxf = tmp_path / "drawing.dxf"
+    dxf.write_text("x")
+    recorded: list = []
+    doc = types.SimpleNamespace(Name="Doc", Objects=[], recompute=lambda: None)
+
+    def dxf_insert(path, doc_name):
+        recorded.append((path, doc_name))
+        # A DXF import adds Draft geometry plus its layers; import_into refuses
+        # an empty result, so the stub must add objects.
+        doc.Objects.append(types.SimpleNamespace(Name="Shape", TypeId="Part::Feature"))
+        doc.Objects.append(types.SimpleNamespace(Name="Layer", TypeId="App::FeaturePython"))
+
+    monkeypatch.setitem(sys.modules, "importDXF",
+                        types.SimpleNamespace(insert=dxf_insert))
+    added = transfer.import_into(doc, str(dxf))
+    assert recorded == [(str(dxf), "Doc")]
+    names = [a["name"] for a in added]
+    assert "Shape" in names and "Layer" in names
 
 
 def test_import_reports_added_objects_and_rejects_empty(monkeypatch, cad_stubs, tmp_path) -> None:

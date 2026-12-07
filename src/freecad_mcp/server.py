@@ -1225,13 +1225,15 @@ def export_drawing(
 
 @tool
 def import_file(ctx: Context, doc_name: str, path: str) -> list[TextContent]:
-    """Import a CAD or mesh file into an open document.
+    """Import a CAD, DXF or mesh file into an open document.
 
     Supported formats by extension: STEP (.step/.stp), IGES (.iges/.igs),
-    BREP (.brep) — imported as Part objects; STL (.stl), OBJ (.obj), 3MF
-    (.3mf), PLY (.ply) — imported as Mesh objects. The file is read from the
-    FreeCAD machine, so pass a path that exists there. Objects created by the
-    import are listed in the reply; use them like any other document object.
+    BREP (.brep) — imported as Part objects; DXF (.dxf) — imported as 2D Draft
+    geometry (lines, circles, arcs) plus its layers; STL (.stl), OBJ (.obj),
+    3MF (.3mf), PLY (.ply) — imported as Mesh objects. The file is read from
+    the FreeCAD machine, so pass a path that exists there. Objects created by
+    the import are listed in the reply; use them like any other document
+    object.
 
     For .FCStd documents use reload_document (or openDocument via
     execute_code); for formats not listed here, use execute_code.
