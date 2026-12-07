@@ -49,6 +49,9 @@ BLOCKED_METHODS = {
     # parametric modelling, blocked like create_sketch/create_assembly.
     "create_body", "create_pad", "create_pocket", "create_revolution",
     "create_pattern",
+    # Protocol 13: FEM mesh generation shells out to the external Gmsh binary
+    # and creates analysis objects, blocked like the rest of the FEM family.
+    "fem_mesh",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",

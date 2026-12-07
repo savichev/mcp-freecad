@@ -419,6 +419,45 @@ def run_fem_analysis_operation(
         return error_response(f"Failed to run FEM analysis: {str(e)}")
 
 
+def fem_mesh_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    target_object: str,
+    mesh_name: str = "FemMeshGmsh",
+    element_size: float | None = None,
+    order: str = "1st",
+    analysis_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.fem_mesh(
+            doc_name, mesh_name, target_object, element_size, order, analysis_name,
+        )
+        if res.get("success"):
+            skip_screenshot = only_text_feedback or not include_screenshot
+            screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+            volume_elements = res.get("volume_element_count")
+            summary = (
+                f"FEM mesh '{res['mesh_object']}' generated for '{res['target_object']}', "
+                f"{res.get('node_count')} nodes"
+                + (f", {volume_elements} volume elements" if volume_elements is not None else "")
+                + "."
+            )
+            if res.get("analysis"):
+                summary += f" Added to analysis '{res['analysis']}'."
+            response = json_response({"summary": summary, **res})
+            return add_screenshot_if_available(response, screenshot, skip_screenshot)
+        return ErrorResponse(json_response({
+            "summary": f"FEM meshing of '{target_object}' failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to generate FEM mesh: {str(e)}")
+        return error_response(f"Failed to generate FEM mesh: {str(e)}")
+
+
 def reload_document_operation(
     freecad: FreeCADConnection,
     doc_name: str,

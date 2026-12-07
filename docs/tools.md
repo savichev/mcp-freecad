@@ -55,6 +55,7 @@
 | `insert_part_from_library` | Insert a part from the [FreeCAD parts library](https://github.com/FreeCAD/FreeCAD-library). |
 | `get_parts_list` | List parts in the [FreeCAD parts library](https://github.com/FreeCAD/FreeCAD-library). |
 | `run_fem_analysis` | Run CalculiX on an existing analysis and return summary results. |
+| `fem_mesh` | Generate a Gmsh mesh of a solid as `Fem::FemMeshGmsh`, optionally joining an analysis. |
 
 See [code execution](execution.md) for execution modes, shared script state,
 background job tracking, and timeout handling.
@@ -100,6 +101,13 @@ Supported views are `Isometric`, `Front`, `Top`,
 container. It auto-creates a `SolverCcxTools` if the analysis has none and returns
 max von Mises stress, max/min displacement, node count, and the solver's working
 directory. The default `timeout` is 600 seconds.
+
+`fem_mesh` generates that mesh: it meshes a target object's shape with Gmsh
+(maximum characteristic element length in millimetres, first- or second-order
+elements) and stores the result as `Fem::FemMeshGmsh`. When `analysis_name` is
+given, the mesh joins that `Fem::FemAnalysis` container, ready for
+`run_fem_analysis`. The FreeCAD machine needs the Gmsh binary (FEM preferences
+or PATH); the reply reports the node and element counts.
 
 The reply includes `solver_object`, the new `result_objects`, and
 `applied_loads` (forces in N with faces and direction, pressures in MPa, fixed
