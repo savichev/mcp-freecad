@@ -9,6 +9,18 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.1] - 2026-12-08
+
+### Added
+
+- `get_view` render controls: `background` (current/white/black/transparent) and `display_mode` (shaded/wireframe/flat_lines/points). The display mode is applied to viewable objects only for the capture and restored afterwards, so the document state stays untouched.
+- `fem_mesh`: generate a Gmsh volume mesh of a solid (`Fem::FemMeshGmsh`) with an element size and 1st/2nd order elements, optionally joining a `Fem::FemAnalysis` container so `run_fem_analysis` can solve it. Requires the Gmsh binary on the FreeCAD machine (FEM preferences or PATH).
+- Assembly joint tools for the FreeCAD 1.1 Assembly workbench: `create_joint` (13 joint types, references as object+element+vertex, coordinate systems pre-solved), `ground_component` (fix one component), `solve_assembly` (run the assembly solver) and the read-only `list_joints`.
+
+### Changed
+
+- RPC protocol version bumped to 13 (the `get_active_screenshot` background/display_mode parameters, the new `fem_mesh` method and the assembly joint methods). Joint mutation tools are blocked in restricted mode like the rest of parametric modelling; `list_joints` is scoped (read-only); `fem_mesh` is blocked like the rest of the FEM family.
+
 ## [0.8.0] - 2026-12-07
 
 ### Added
