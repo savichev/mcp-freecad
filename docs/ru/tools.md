@@ -50,8 +50,9 @@ RPC недоступен. Отмена `execute_code_headless` завершае�
 ## Параметры скриншотов
 
 Следующие инструменты возвращают необязательные скриншоты: `create_object`,
-`edit_object`, `delete_object`, `execute_code`, `insert_part_from_library`,
-`get_objects`, `get_object` и `run_fem_analysis`.
+`create_array`, `edit_object`, `set_appearance`, `delete_object`, `execute_code`,
+`insert_part_from_library`, `get_objects`, `get_object`, `find_objects` и
+`run_fem_analysis`.
 
 | Параметр | По умолчанию | Назначение |
 | --- | --- | --- |

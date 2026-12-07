@@ -49,9 +49,10 @@ children that deliberately detach from the process group may survive.
 
 ## Screenshot options
 
-The following tools return optional screenshots: `create_object`, `edit_object`,
-`delete_object`, `execute_code`, `insert_part_from_library`, `get_objects`,
-`get_object`, and `run_fem_analysis`.
+The following tools return optional screenshots: `create_object`, `create_array`,
+`edit_object`, `set_appearance`, `delete_object`, `execute_code`,
+`insert_part_from_library`, `get_objects`, `get_object`, `find_objects`, and
+`run_fem_analysis`.
 
 | Parameter | Default | Purpose |
 | --- | --- | --- |
