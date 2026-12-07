@@ -62,6 +62,42 @@ docker run --rm --init --network host -e FREECAD_MCP_LISTEN_TOKEN freecad-mcp
 Alternatively, append `--transport streamable-http --listen-token <token>` after
 the image name; the environment variable avoids exposing the token in arguments.
 
+## Start the FreeCAD GUI on demand (optional launcher)
+
+**What it is for:** in the host-networking setup the container's MCP server reaches
+the addon at `localhost:9875` — but only when the FreeCAD GUI is already open. The
+container cannot start host processes, so it cannot open FreeCAD by itself. The
+launcher removes that constraint: it lives on the host, listens on `127.0.0.1:9876`,
+starts the FreeCAD GUI on the first request and proxies the RPC to the addon, so the
+containerised server works even when FreeCAD is closed. The GUI runs in its own
+`freecad-gui.scope`, so restarting the launcher never closes your documents; if the
+GUI is alive but its RPC was stopped by hand, the launcher proxies without
+restarting it (again, no lost documents).
+
+**Pair it with the addon auto-start.** The launcher brings the GUI up, but the RPC
+server still has to listen. With **Auto-Start Server** enabled (MCP Addon workbench →
+**FreeCAD MCP** menu; saved in `freecad_mcp_settings.json`), the RPC server starts by
+itself as soon as the launcher-started GUI finishes loading — the whole on-demand
+chain becomes hands-off: request → GUI starts → RPC starts → proxy. Without
+auto-start you would still have to click **Start RPC Server** after the launcher
+raises the GUI. See [Configuration](configuration.md#auto-start-rpc-server).
+
+Install it alongside the addon (Linux only):
+
+```bash
+python3 scripts/install_addon.py --launcher
+```
+
+The launcher defaults to a `freecad` binary; pass `--launcher-bin freecad-daily`
+(or your own) to record it as `LAUNCHER_FREECAD_BIN` in the unit. Further tuning
+lives in the unit's environment: `LAUNCHER_PORT` (9876), `LAUNCHER_RPC_PORT`
+(9875), `LAUNCHER_STARTUP_TIMEOUT` (180 s), `LAUNCHER_SCOPE_UNIT`
+(`freecad-gui`).
+
+Point the MCP server at the launcher rather than the addon directly with
+`FREECAD_MCP_RPC_PORT=9876`. Manage the GUI itself via `systemctl --user
+status/stop freecad-gui.scope`.
+
 ## Connect your MCP client
 
 **Clients that support HTTP servers** (Claude Code, Cursor, VS Code and others).
