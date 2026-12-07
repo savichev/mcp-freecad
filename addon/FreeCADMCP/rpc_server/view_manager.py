@@ -250,14 +250,72 @@ def _grab_opengl_widget_fallback(
         return False
 
 
+# ``None`` keeps the historical framebuffer background; the named values map
+# to the background modes View3DInventorPy.saveImage accepts.
+_BACKGROUND_MAP = {
+    "current": "Framebuffer",
+    "white": "White",
+    "black": "Black",
+    "transparent": "Transparent",
+}
+
+_DISPLAY_MODE_MAP = {
+    "shaded": "Shaded",
+    "wireframe": "Wireframe",
+    "flat_lines": "Flat Lines",
+    "points": "Points",
+}
+
+
+def _set_display_modes(document: Any, mode: str) -> list[tuple[Any, str]]:
+    """Switch viewable objects to ``mode``; return (viewobject, previous) pairs.
+
+    Objects that reject the mode (not every ViewObject offers every display
+    mode) are skipped. The caller restores the originals when done.
+    """
+    mapped = _DISPLAY_MODE_MAP.get(mode)
+    if mapped is None:
+        return []
+    changed: list[tuple[Any, str]] = []
+    for obj in document.Objects:
+        view_object = getattr(obj, "ViewObject", None)
+        if view_object is None or not hasattr(view_object, "DisplayMode"):
+            continue
+        try:
+            allowed = view_object.getEnumerationsOfProperty("DisplayMode")
+            if allowed and mapped not in allowed:
+                continue
+            previous = view_object.DisplayMode
+            view_object.DisplayMode = mapped
+        except Exception:
+            continue
+        changed.append((view_object, previous))
+    return changed
+
+
+def _restore_display_modes(changed: list[tuple[Any, str]]) -> None:
+    for view_object, previous in changed:
+        try:
+            view_object.DisplayMode = previous
+        except Exception:
+            pass
+
+
 def save_active_screenshot(
     save_path: str,
     view_name: str = "Isometric",
     width: int | None = None,
     height: int | None = None,
     focus_object: str | None = None,
+    background: str | None = None,
+    display_mode: str | None = None,
 ) -> bool | str:
     """Save a PNG of the active view to ``save_path``.
+
+    ``background`` selects the image background (None keeps the current
+    viewport background); ``display_mode`` temporarily switches every viewable
+    object to the requested display mode and restores the originals after the
+    capture, so the document state is left untouched.
 
     Returns ``True`` on success, or an error string on failure (preserves the
     legacy GUI-handler return contract).
@@ -310,31 +368,40 @@ def save_active_screenshot(
         else:
             view.fitAll()
         resolved_width, resolved_height = _resolve_screenshot_size(view, width, height)
-        # Screen capture is an explicit opt-in. Normally use FreeCAD's own
-        # renderer/framebuffer without reading the desktop.
-        captured = _grab_compositor_viewport(save_path, resolved_width, resolved_height, view, document)
-        _require_capture_view(view, document)
-        if captured:
+        background_key = _BACKGROUND_MAP.get(background, "Framebuffer") if background else "Framebuffer"
+
+        display_changed: list[tuple[Any, str]] = []
+        if display_mode:
+            display_changed = _set_display_modes(document, display_mode)
+        try:
+            # Screen capture is an explicit opt-in. Normally use FreeCAD's own
+            # renderer/framebuffer without reading the desktop.
+            captured = _grab_compositor_viewport(save_path, resolved_width, resolved_height, view, document)
+            _require_capture_view(view, document)
+            if captured:
+                if focused_selection:
+                    FreeCADGui.Selection.clearSelection()
+                    _flush_gui_events(delay_ms=0)
+                return True
+            try:
+                view.saveImage(save_path, resolved_width, resolved_height, "Current", background_key)
+            except TypeError:
+                view.saveImage(save_path, resolved_width, resolved_height, "Current")
+            _require_capture_view(view, document)
+
+            # Flat-color result means the offscreen path rendered nothing at all;
+            # re-grab from the live QOpenGLWidget framebuffer as a last resort.
+            if _image_is_flat_color(save_path):
+                if _grab_opengl_widget_fallback(save_path, resolved_width, resolved_height, view, document):
+                    FreeCAD.Console.PrintLog("MCP RPC: used the active OpenGL framebuffer fallback\n")
+                _require_capture_view(view, document)
+
             if focused_selection:
                 FreeCADGui.Selection.clearSelection()
                 _flush_gui_events(delay_ms=0)
             return True
-        try:
-            view.saveImage(save_path, resolved_width, resolved_height, "Current", "Framebuffer")
-        except TypeError:
-            view.saveImage(save_path, resolved_width, resolved_height, "Current")
-        _require_capture_view(view, document)
-
-        # Flat-color result means the offscreen path rendered nothing at all;
-        # re-grab from the live QOpenGLWidget framebuffer as a last resort.
-        if _image_is_flat_color(save_path):
-            if _grab_opengl_widget_fallback(save_path, resolved_width, resolved_height, view, document):
-                FreeCAD.Console.PrintLog("MCP RPC: used the active OpenGL framebuffer fallback\n")
-            _require_capture_view(view, document)
-
-        if focused_selection:
-            FreeCADGui.Selection.clearSelection()
-            _flush_gui_events(delay_ms=0)
-        return True
+        finally:
+            if display_changed:
+                _restore_display_modes(display_changed)
     except Exception as e:
         return str(e)

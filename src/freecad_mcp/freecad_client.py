@@ -421,11 +421,23 @@ class FreeCADConnection:
         height: int | None = None,
         focus_object: str | None = None,
         doc_name: str | None = None,
+        background: str | None = None,
+        display_mode: str | None = None,
     ) -> str | None:
-        args = (view_name, width, height, focus_object)
-        # Keep explicit active-view capture compatible with older addons.
+        args: list[Any] = [view_name, width, height, focus_object]
+        # Keep explicit active-view capture compatible with older addons:
+        # the positional tail extends only as far as the last parameter
+        # that is set, with None placeholders for the gaps.
         if doc_name is not None:
-            args += (doc_name,)
+            args.append(doc_name)
+        if background is not None:
+            while len(args) < 5:
+                args.append(None)
+            args.append(background)
+        if display_mode is not None:
+            while len(args) < 6:
+                args.append(None)
+            args.append(display_mode)
         return self._call("get_active_screenshot", *args)
 
     def get_objects(self, doc_name: str) -> list[dict[str, Any]]:
