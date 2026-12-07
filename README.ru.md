@@ -32,17 +32,30 @@
 
 Нужны FreeCAD и [uv / uvx](https://docs.astral.sh/uv/guides/tools/).
 
+> **Предпочитаете Docker?** MCP-сервер также работает как готовый образ для
+> нескольких архитектур в GitHub Container Registry — заберите его вместо сборки
+> из исходников:
+>
+> ```bash
+> docker pull ghcr.io/savichev/mcp-freecad:latest
+> ```
+>
+> Параметры запуска — в руководстве по Docker [docs/ru/docker.md](docs/ru/docker.md)
+> (host-сеть, Claude Desktop через stdio, bridge-сеть).
+
 ### 1. Установите и запустите аддон
 
 ```bash
 git clone https://github.com/savichev/mcp-freecad.git
 cd mcp-freecad
+python3 scripts/install_addon.py
 ```
 
-Скопируйте `addon/FreeCADMCP` в [каталог аддонов FreeCAD](docs/ru/installation.md#каталог-аддонов)
-(например `~/.local/share/FreeCAD/Mod` на Linux или `%APPDATA%\FreeCAD\Mod` на
-Windows), затем перезапустите FreeCAD. Выберите верстак **MCP Addon** и нажмите
-**Start RPC Server** на панели инструментов **FreeCAD MCP**.
+`scripts/install_addon.py` устанавливает `addon/FreeCADMCP` в [каталог аддонов FreeCAD](docs/ru/installation.md#каталог-аддонов)
+(по умолчанию — симлинк; на Linux это `~/.local/share/FreeCAD/Mod`). Для настоящей копии
+используйте `--copy`, для другого каталога — `--mod-dir`, а `--check` сверит версию
+репозитория с работающим сервером. Затем перезапустите FreeCAD, выберите верстак
+**MCP Addon** и нажмите **Start RPC Server** на панели инструментов **FreeCAD MCP**.
 
 Платформозависимые команды и скриншоты — в руководстве по установке
 [docs/ru/installation.md](docs/ru/installation.md).
@@ -195,14 +208,19 @@ freecad-mcp --transport sse               # устаревший вариант
 
 Контейнер содержит только MCP-сервер; FreeCAD и аддон остаются на хосте.
 
+Готовый многоархитектурный образ публикуется в GitHub Container Registry —
+заберите его вместо сборки из исходников:
+
 ```bash
-docker build -t freecad-mcp .
-docker run --rm --init --network host freecad-mcp
+docker pull ghcr.io/savichev/mcp-freecad:latest
+docker run --rm --init --network host ghcr.io/savichev/mcp-freecad:latest
 ```
 
 С `--network host` контейнер видит аддон на `localhost:9875` и отдаёт MCP на
 `http://localhost:8000/mcp` — без токенов и дополнительной настройки (только
-Linux). Мостовую сеть, Claude Desktop через stdio и вариант без токенов —
+Linux). Вариант со сборкой из клонированного репозитория — `docker build -t
+freecad-mcp .`, затем тот же запуск с тегом `freecad-mcp`. Мостовую сеть,
+Claude Desktop через stdio и вариант без токенов —
 [docs/ru/docker.md](docs/ru/docker.md).
 
 `execute_code_headless` в образе недоступен (внутри нет FreeCADCmd).

@@ -11,6 +11,26 @@ This image does not include it; use a native MCP installation or extend the imag
 if you need that tool. Files used by container-side tools must also be mounted
 into the container.
 
+## Pre-built image from GitHub Container Registry
+
+Every version tag publishes a multi-architecture (`linux/amd64`, `linux/arm64`)
+image to GHCR. Pull it instead of building from source — the image is public, so
+no login is required:
+
+```bash
+docker pull ghcr.io/savichev/mcp-freecad:latest
+```
+
+Then use `ghcr.io/savichev/mcp-freecad:latest` wherever the commands below use the
+locally built `freecad-mcp` tag, or retag it once so the rest works unchanged:
+
+```bash
+docker tag ghcr.io/savichev/mcp-freecad:latest freecad-mcp
+```
+
+Pin an exact release with `ghcr.io/savichev/mcp-freecad:0.5.0` (or `:0.5` for the
+minor line); `latest` tracks the newest release.
+
 ## Linux: host networking (recommended)
 
 ```bash
