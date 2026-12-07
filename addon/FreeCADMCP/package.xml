@@ -4,7 +4,7 @@
   <description>Control FreeCAD from AI assistants via the Model Context Protocol — XML-RPC server addon with GUI-thread dispatch, screenshots, parts library and FEM helpers.</description>
   <version>0.2.0</version>
   <date>2026-12-07</date>
-  <maintainer email="nekanat.stock@gmail.com">neka-nat</maintainer>
+  <maintainer email="savicheval@gmail.com">savichev</maintainer>
   <license>MIT</license>
   <url type="repository" branch="main">https://github.com/savichev/mcp-freecad</url>
   <url type="bugtracker">https://github.com/savichev/mcp-freecad/issues</url>
