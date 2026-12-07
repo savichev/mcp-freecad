@@ -31,7 +31,7 @@ class FakeBoundBox:
     XMin, XMax = 0.0, 40.0
     YMin, YMax = 0.0, 20.0
     ZMin, ZMax = 0.0, 10.0
-    Length, Width, Height = 40.0, 20.0, 10.0
+    XLength, YLength, ZLength = 40.0, 20.0, 10.0
 
 
 class FakeMatrix:
@@ -64,7 +64,7 @@ def test_shape_report_captures_every_field() -> None:
     assert report["Volume"] == 8000.0
     assert report["Area"] == 2800.0
     assert report["CenterOfMass"] == {"x": 20, "y": 10, "z": 5}
-    assert report["BoundBox"]["XMax"] == 40.0 and report["BoundBox"]["Height"] == 10.0
+    assert report["BoundBox"]["XMax"] == 40.0 and report["BoundBox"]["ZLength"] == 10.0
     assert report["Valid"] is True and report["Closed"] is True
     assert report["SolidCount"] == 1 and report["FaceCount"] == 6
     assert report["EdgeCount"] == 12 and report["VertexCount"] == 8
