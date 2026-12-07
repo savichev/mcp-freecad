@@ -106,3 +106,39 @@ def test_native_techdraw_dxf_export() -> None:
     if "NATIVE_DXF_TEMPLATES_MISSING" in reply["output"]:
         pytest.skip("TechDraw templates are not installed")
     assert "NATIVE_DXF_OK" in reply["output"], reply
+
+
+def _run_addon_scenario(scenario_name: str, timeout: int) -> dict:
+    root = Path(__file__).resolve().parents[1]
+    scenario = root / "tests" / "native" / scenario_name
+    code = (
+        f"import runpy; runpy.run_path({str(scenario)!r}, init_globals="
+        f"{{'ADDON_PATH': {str(root / 'addon/FreeCADMCP')!r}}})"
+    )
+    return run_headless(code, timeout, COMMAND)
+
+
+def test_native_mass_properties() -> None:
+    reply = _run_addon_scenario("measurements_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_MEASUREMENTS_OK" in reply["output"], reply
+
+
+def test_native_file_transfer_and_document_lifecycle() -> None:
+    reply = _run_addon_scenario("file_transfer_scenario.py", 120)
+    assert reply["success"], reply
+    assert "NATIVE_FILE_TRANSFER_OK" in reply["output"], reply
+
+
+def test_native_sheets_and_expressions() -> None:
+    reply = _run_addon_scenario("sheets_scenario.py", 60)
+    assert reply["success"], reply
+    assert "NATIVE_SHEETS_OK" in reply["output"], reply
+
+
+def test_native_drawing_page_creation_and_dxf_export() -> None:
+    reply = _run_addon_scenario("drawings_scenario.py", 60)
+    assert reply["success"], reply
+    if "NATIVE_DXF_TEMPLATES_MISSING" in reply["output"]:
+        pytest.skip("TechDraw templates are not installed")
+    assert "NATIVE_DRAWINGS_OK" in reply["output"], reply

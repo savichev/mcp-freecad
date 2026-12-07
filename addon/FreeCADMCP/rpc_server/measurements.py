@@ -24,7 +24,8 @@ def _bound_box_dict(box: Any) -> dict[str, float]:
         "XMin": float(box.XMin), "XMax": float(box.XMax),
         "YMin": float(box.YMin), "YMax": float(box.YMax),
         "ZMin": float(box.ZMin), "ZMax": float(box.ZMax),
-        "Length": float(box.Length), "Width": float(box.Width), "Height": float(box.Height),
+        "XLength": float(box.XLength), "YLength": float(box.YLength),
+        "ZLength": float(box.ZLength),
     }
 
 
