@@ -20,11 +20,17 @@ PRIMITIVES = {
 BLOCKED_METHODS = {
     "execute_code", "execute_code_async", "run_fem_analysis",
     "reload_document", "insert_part_from_library", "get_parts_list", "get_async_status",
+    # Filesystem access and advanced parametric tooling stay out of restricted mode.
+    "import_file", "export_objects", "save_document_as",
+    "create_drawing_page", "export_drawing",
+    "get_spreadsheet", "set_spreadsheet", "set_expression",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
     "create_document", "create_object", "edit_object", "delete_object",
     "get_objects", "get_object", "get_active_screenshot",
+    # Read-only measurement and document-lifecycle calls stay available.
+    "get_mass_properties", "save_document", "close_document",
 }
 
 

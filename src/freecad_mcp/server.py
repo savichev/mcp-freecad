@@ -28,6 +28,8 @@ from .http_transport import (
     validate_listen_config,
 )
 from .operations import (
+    close_document_operation,
+    create_drawing_page_operation,
     create_document_operation,
     create_object_operation,
     delete_object_operation,
@@ -35,17 +37,26 @@ from .operations import (
     execute_code_async_operation,
     execute_code_headless_operation,
     execute_code_operation,
+    export_drawing_operation,
+    export_objects_operation,
     get_object_operation,
     get_objects_operation,
     get_parts_list_operation,
     get_async_status_operation,
+    get_mass_properties_operation,
+    get_spreadsheet_operation,
     get_task_status_operation,
     get_rpc_status_operation,
     get_view_operation,
+    import_file_operation,
     insert_part_from_library_operation,
     list_documents_operation,
     reload_document_operation,
     run_fem_analysis_operation,
+    save_document_as_operation,
+    save_document_operation,
+    set_expression_operation,
+    set_spreadsheet_operation,
 )
 from .prompt_text import ASSET_CREATION_STRATEGY
 from .responses import ErrorResponse, ToolResponse
@@ -70,6 +81,10 @@ RESTRICTED_TOOLS = frozenset({
     "execute_code", "execute_code_async", "execute_code_headless",
     "run_fem_analysis", "reload_document", "insert_part_from_library",
     "get_parts_list", "get_async_status",
+    # Filesystem access, drawings and parametric tooling (protocol 7).
+    "import_file", "export_objects", "save_document_as",
+    "create_drawing_page", "export_drawing",
+    "get_spreadsheet", "set_spreadsheet", "set_expression",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -868,6 +883,319 @@ def reload_document(ctx: Context, doc_name: str) -> list[TextContent]:
         ```
     """
     return reload_document_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def save_document(ctx: Context, doc_name: str) -> list[TextContent]:
+    """Save an open document back to its file on disk.
+
+    The document must already have a file (created with save_document_as or
+    opened from disk). Unsaved scratch documents have no target; this tool
+    reports that instead of guessing a path. Files are written on the
+    FreeCAD machine, not on the MCP client.
+
+    Args:
+        doc_name: The name of the open document to save.
+
+    Returns:
+        A message confirming the saved file path, or the error.
+    """
+    return save_document_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def save_document_as(ctx: Context, doc_name: str, path: str) -> list[TextContent]:
+    """Save an open document under a new file name.
+
+    The document keeps its in-memory name; from this call on it is associated
+    with the new file (save_document and reload_document follow it there).
+    Existing files are overwritten without asking. The path is on the FreeCAD
+    machine; use an absolute path or a name relative to an already saved
+    document's directory.
+
+    Args:
+        doc_name: The name of the open document to save.
+        path: Destination file path, normally ending in .FCStd.
+
+    Returns:
+        A message confirming the saved file path, or the error.
+    """
+    return save_document_as_operation(get_freecad_connection(), doc_name, path)
+
+
+@tool
+def close_document(ctx: Context, doc_name: str) -> list[TextContent]:
+    """Close an open document.
+
+    Unsaved changes are lost — there is no confirmation dialog over RPC, so
+    call save_document first when the work must be kept. This is the RPC
+    counterpart of closing the document's tab in the GUI.
+
+    Args:
+        doc_name: The name of the open document to close.
+
+    Returns:
+        A message confirming the document was closed, or the error.
+    """
+    return close_document_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def get_mass_properties(
+    ctx: Context,
+    doc_name: str,
+    obj_names: list[str] | None = None,
+    check_interference: bool = False,
+) -> list[TextContent]:
+    """Measure the shapes of objects in a document.
+
+    For every object with a Shape (or every object when obj_names is omitted)
+    returns volume and area in FreeCAD's internal units (mm, mm^2), centre of
+    mass, bounding box, validity/closure flags, solid/face/edge/vertex counts
+    and the 3x3 matrix of inertia. Mass itself needs a material density,
+    which documents do not carry by default; derive it as volume x density.
+
+    With check_interference=true every pair of measured shapes is checked for
+    overlap; interfering pairs are reported with their shared volume and
+    minimum distance. The check is O(n^2) — keep obj_names small for large
+    documents.
+
+    Args:
+        doc_name: The name of the document to measure.
+        obj_names: Object names to measure. Omit to measure every object that
+            has a Shape.
+        check_interference: Also report pairwise overlaps (default False).
+
+    Returns:
+        JSON with per-object measurements and, when requested, an
+        interference list. Objects without a Shape are skipped.
+    """
+    return get_mass_properties_operation(get_freecad_connection(), doc_name, obj_names, check_interference)
+
+
+@tool
+def create_drawing_page(
+    ctx: Context,
+    doc_name: str,
+    page_name: str = "Page",
+    template: str | None = None,
+    views: list[dict[str, Any]] | None = None,
+) -> list[TextContent]:
+    """Create a TechDraw drawing page with projected views of existing objects.
+
+    Builds a TechDraw::DrawPage with a drawing template and one
+    TechDraw::DrawViewPart per requested view, projected from the shapes of
+    existing document objects. The page appears as a new tab in the FreeCAD
+    GUI; use export_drawing to write it to a file.
+
+    Each entry of views is an object with:
+        object_name (required): name of an existing object with a Shape.
+        direction: projection direction as {"x", "y", "z"} or [x, y, z].
+            Common choices: top (0, 0, 1), front (0, -1, 0), right (1, 0, 0).
+        x_direction: optional horizontal direction of the projection.
+        x, y: optional position on the page in mm.
+        scale: optional positive scale factor (default: page scale).
+        rotation: optional rotation in degrees.
+        caption: optional view caption text.
+
+    template names a TechDraw template file (see the Templates directory of
+    your FreeCAD installation, e.g. "A3_Landscape_blank.svg"). When omitted,
+    the first installed template in alphabetical order is used and its name
+    is reported in the reply.
+
+    Args:
+        doc_name: The name of the document to create the page in.
+        page_name: Requested name of the page (FreeCAD may sanitise it).
+        template: Template file name or absolute path; None for the default.
+        views: List of view specifications (at least one required).
+
+    Returns:
+        A message with the actual page name, the template used and the
+        created view names.
+
+    Examples:
+        Create a page with a top view of a box:
+        ```json
+        {
+            "doc_name": "MyDocument",
+            "page_name": "Outline",
+            "template": "A3_Landscape_blank.svg",
+            "views": [
+                {"object_name": "Box", "direction": {"x": 0, "y": 0, "z": 1}}
+            ]
+        }
+        ```
+    """
+    return create_drawing_page_operation(get_freecad_connection(), doc_name, page_name, template, views)
+
+
+@tool
+def export_drawing(
+    ctx: Context,
+    doc_name: str,
+    page_name: str,
+    fmt: Literal["dxf", "svg", "pdf"] = "dxf",
+    path: str | None = None,
+) -> list[TextContent]:
+    """Export a TechDraw drawing page to a file on the FreeCAD machine.
+
+    Formats: dxf (works everywhere, including headless freecadcmd), svg and
+    pdf (need the FreeCAD GUI process, which the addon runs in). The written
+    file lives on the machine running FreeCAD, not on the MCP client; the
+    reply reports the absolute path and the file size.
+
+    Args:
+        doc_name: The name of the document containing the page.
+        page_name: The name of the drawing page (see create_drawing_page).
+        fmt: Export format: "dxf", "svg" or "pdf" (default "dxf").
+        path: Destination path. Relative paths anchor at the directory of the
+            document's saved file; an unsaved document needs an absolute
+            path. Omit to write into a temporary file and get its path back.
+
+    Returns:
+        A message with the exported file path, format and size, or the error.
+    """
+    return export_drawing_operation(get_freecad_connection(), doc_name, page_name, fmt, path)
+
+
+@tool
+def import_file(ctx: Context, doc_name: str, path: str) -> list[TextContent]:
+    """Import a CAD or mesh file into an open document.
+
+    Supported formats by extension: STEP (.step/.stp), IGES (.iges/.igs),
+    BREP (.brep) — imported as Part objects; STL (.stl), OBJ (.obj), 3MF
+    (.3mf), PLY (.ply) — imported as Mesh objects. The file is read from the
+    FreeCAD machine, so pass a path that exists there. Objects created by the
+    import are listed in the reply; use them like any other document object.
+
+    For .FCStd documents use reload_document (or openDocument via
+    execute_code); for formats not listed here, use execute_code.
+
+    Args:
+        doc_name: The name of the document to import into.
+        path: Absolute path of the file on the FreeCAD machine.
+
+    Returns:
+        A message listing the imported objects, or the error.
+    """
+    return import_file_operation(get_freecad_connection(), doc_name, path)
+
+
+@tool
+def export_objects(
+    ctx: Context,
+    doc_name: str,
+    obj_names: list[str],
+    path: str,
+    fmt: Literal["step", "stp", "iges", "igs", "brep", "stl", "obj", "3mf"] | None = None,
+) -> list[TextContent]:
+    """Export document objects to a CAD or mesh file on the FreeCAD machine.
+
+    The format comes from the path extension: STEP (.step/.stp), IGES
+    (.iges/.igs) and BREP (.brep) exports require Part shapes; STL (.stl),
+    OBJ (.obj) and 3MF (.3mf) accept Mesh objects and also mesh Part shapes
+    automatically (linear deflection 0.1 mm). fmt overrides the extension
+    when the two disagree. The written file lives on the machine running
+    FreeCAD; the reply reports the absolute path and the file size.
+
+    Args:
+        doc_name: The name of the document containing the objects.
+        obj_names: Names of the objects to export.
+        path: Destination path (absolute, or relative to an unsaved-unknown
+            directory — prefer absolute).
+        fmt: Optional format override ("step", "iges", "brep", "stl", "obj",
+            "3mf", ...).
+
+    Returns:
+        A message with the exported file path, format and size, or the error.
+    """
+    return export_objects_operation(get_freecad_connection(), doc_name, obj_names, path, fmt)
+
+
+@tool
+def get_spreadsheet(ctx: Context, doc_name: str, sheet_name: str) -> list[TextContent]:
+    """Read a FreeCAD spreadsheet: used cells, values, formulas and aliases.
+
+    Returns every cell that has content, with its evaluated value (formula
+    cells report their result), the stored formula text when the cell holds
+    one, and the cell's alias when it has one. Use set_spreadsheet to write.
+
+    Args:
+        doc_name: The name of the document containing the spreadsheet.
+        sheet_name: The name of the Spreadsheet::Sheet object.
+
+    Returns:
+        JSON with the used range and a per-cell map, or the error.
+    """
+    return get_spreadsheet_operation(get_freecad_connection(), doc_name, sheet_name)
+
+
+@tool
+def set_spreadsheet(
+    ctx: Context,
+    doc_name: str,
+    sheet_name: str,
+    cells: dict[str, Any],
+) -> list[TextContent]:
+    """Write cells of a FreeCAD spreadsheet.
+
+    cells maps cell addresses ("B3") or existing cell aliases to values.
+    Numbers and strings are stored as cell content; a string starting with
+    "=" is stored as a formula. The sheet recomputes after writing, and the
+    reply reports the evaluated value of every updated cell — formulas that
+    fail to evaluate show as an error string there.
+
+    Args:
+        doc_name: The name of the document containing the spreadsheet.
+        sheet_name: The name of the Spreadsheet::Sheet object.
+        cells: {address_or_alias: value} mapping to write.
+
+    Returns:
+        A message with the updated cells and their new values, or the error.
+
+    Examples:
+        ```json
+        {
+            "doc_name": "MyDocument",
+            "sheet_name": "Parameters",
+            "cells": {"width": 40, "area": "=width * 10", "note": "mm"}
+        }
+        ```
+    """
+    return set_spreadsheet_operation(get_freecad_connection(), doc_name, sheet_name, cells)
+
+
+@tool
+def set_expression(
+    ctx: Context,
+    doc_name: str,
+    obj_name: str,
+    property_path: str,
+    expression: str,
+) -> list[TextContent]:
+    """Bind an object property to a FreeCAD expression (parametric design).
+
+    Sets the property through FreeCAD's expression engine, so it recomputes
+    automatically when its references change. A spreadsheet cell alias
+    referenced from the sheet's own document can be used as a plain name:
+    "width / 2" resolves an alias "width" set on a cell of a sheet named
+    Sheet; qualify with the object name when in doubt ("Sheet.width / 2").
+    Properties of other objects are referenced by name too ("Box.Length").
+    An empty expression clears the binding and restores manual control of
+    the property.
+
+    Args:
+        doc_name: The name of the document containing the object.
+        obj_name: The object whose property to bind.
+        property_path: Property path, e.g. "Radius", "Length" or
+            "Placement.Base.x".
+        expression: The FreeCAD expression; empty string to clear the binding.
+
+    Returns:
+        A message confirming the binding and the recomputed property value,
+        or the error.
+    """
+    return set_expression_operation(get_freecad_connection(), doc_name, obj_name, property_path, expression)
 
 
 @tool

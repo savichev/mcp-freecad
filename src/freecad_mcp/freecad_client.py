@@ -177,6 +177,53 @@ class FreeCADConnection:
     def reload_document(self, doc_name: str) -> dict[str, Any]:
         return self._call("reload_document", doc_name)
 
+    def save_document(self, doc_name: str) -> dict[str, Any]:
+        return self._call("save_document", doc_name)
+
+    def save_document_as(self, doc_name: str, path: str) -> dict[str, Any]:
+        return self._call("save_document_as", doc_name, path)
+
+    def close_document(self, doc_name: str) -> dict[str, Any]:
+        return self._call("close_document", doc_name)
+
+    def get_mass_properties(
+        self, doc_name: str, obj_names: list[str] | None = None,
+        check_interference: bool = False,
+    ) -> dict[str, Any]:
+        return self._call("get_mass_properties", doc_name, obj_names, check_interference)
+
+    def create_drawing_page(
+        self, doc_name: str, page_name: str, template: str | None = None,
+        views: list[dict[str, Any]] | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_drawing_page", doc_name, page_name, template, views)
+
+    def export_drawing(
+        self, doc_name: str, page_name: str, fmt: str, path: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("export_drawing", doc_name, page_name, fmt, path)
+
+    def import_file(self, doc_name: str, path: str) -> dict[str, Any]:
+        return self._call("import_file", doc_name, path)
+
+    def export_objects(
+        self, doc_name: str, obj_names: list[str], path: str, fmt: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call("export_objects", doc_name, obj_names, path, fmt)
+
+    def get_spreadsheet(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
+        return self._call("get_spreadsheet", doc_name, sheet_name)
+
+    def set_spreadsheet(
+        self, doc_name: str, sheet_name: str, cells: dict[str, Any],
+    ) -> dict[str, Any]:
+        return self._call("set_spreadsheet", doc_name, sheet_name, cells)
+
+    def set_expression(
+        self, doc_name: str, obj_name: str, property_path: str, expression: str,
+    ) -> dict[str, Any]:
+        return self._call("set_expression", doc_name, obj_name, property_path, expression)
+
     def insert_part_from_library(self, relative_path: str) -> dict[str, Any]:
         return self._call("insert_part_from_library", relative_path)
 
