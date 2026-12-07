@@ -172,7 +172,8 @@ to run the published package with `uvx`. For remote FreeCAD installations, see
 
 ### Windows client launch troubleshooting
 
-First confirm that the external server can start with `uvx freecad-mcp --help`.
+First confirm that the external server can start with
+`uvx --from git+https://github.com/savichev/mcp-freecad.git freecad-mcp --help`.
 The MCP server communicates with its client over standard input/output. Port
 9875 is the addon's XML-RPC endpoint, so do not configure an HTTP/SSE MCP client
 to connect directly to that port.

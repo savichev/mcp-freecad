@@ -28,7 +28,7 @@ reduce token use:
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp", "--only-text-feedback"]
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp", "--only-text-feedback"]
     }
   }
 }
@@ -98,7 +98,7 @@ Pass `--host` with the IP address or hostname of the machine running FreeCAD:
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp", "--host", "192.168.1.100"]
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp", "--host", "192.168.1.100"]
     }
   }
 }
@@ -127,7 +127,7 @@ variable:
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp", "--host", "192.168.1.100"],
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp", "--host", "192.168.1.100"],
       "env": { "FREECAD_MCP_TOKEN": "<the token set in FreeCAD>" }
     }
   }

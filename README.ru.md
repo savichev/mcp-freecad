@@ -56,11 +56,15 @@ Windows), затем перезапустите FreeCAD. Выберите вер
   "mcpServers": {
     "freecad": {
       "command": "uvx",
-      "args": ["freecad-mcp"]
+      "args": ["--from", "git+https://github.com/savichev/mcp-freecad.git", "freecad-mcp"]
     }
   }
 }
 ```
+
+Форма `--from git+...` устанавливает сервер из этого репозитория. Имя
+`freecad-mcp` на PyPI — это пакет апстрима, а не данного форка, поэтому обычный
+`uvx freecad-mcp` установил бы чужой код.
 
 Перезапустите Claude Desktop, держите FreeCAD открытым с запущенным RPC-сервером
 и попросите модель создать что-нибудь. По умолчанию используется `localhost`.
