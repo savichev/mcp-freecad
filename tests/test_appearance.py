@@ -106,3 +106,25 @@ def test_apply_color_out_of_range_raises(appearance):
 def test_apply_line_color_invalid_raises(appearance):
     with pytest.raises(ValueError):
         appearance.apply_appearance(FakeView(), line_color=[1, 2])
+
+
+class IntTransparencyView(FakeView):
+    """Simulates FreeCAD 1.1 daily, whose ViewObject.Transparency rejects floats."""
+
+    @property
+    def Transparency(self):
+        return self._transparency
+
+    @Transparency.setter
+    def Transparency(self, value):
+        if isinstance(value, float):
+            raise TypeError("type must be int, dict or tuple, not float")
+        self._transparency = value
+
+
+def test_apply_transparency_falls_back_to_int(appearance):
+    view = IntTransparencyView()
+    changed = appearance.apply_appearance(view, transparency=42)
+    assert changed == ["Transparency"]
+    assert view.Transparency == 42
+    assert isinstance(view.Transparency, int)
