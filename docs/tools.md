@@ -41,7 +41,7 @@
 | `add_drawing_annotation` | Add note/label annotations to a TechDraw page (multi-line splits per line). |
 | `add_drawing_section` | Add a TechDraw section view cut from an existing drawing view. |
 | `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
-| `import_file` | Import STEP/IGES/BREP/STL/OBJ/3MF/PLY files into a document. |
+| `import_file` | Import STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY files into a document. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
 | `set_spreadsheet` | Write spreadsheet cells, values or `=` formulas. |
@@ -262,14 +262,16 @@ normal, edges their tangent. Both are read-only.
 
 ## File import and export
 
-`import_file` reads STEP (.step/.stp), IGES (.iges/.igs), BREP (.brep), STL
-(.stl), OBJ (.obj), 3MF (.3mf) or PLY (.ply) from the FreeCAD machine into an
-open document; CAD formats import as Part objects, mesh formats as Mesh
-objects. `export_objects` writes selected objects back to a file of the same
-families: STEP/IGES/BREP require Part shapes; STL/OBJ/3MF accept Mesh objects
-and also mesh Part shapes automatically (linear deflection 0.1 mm). `format`
-overrides the extension inferred from the path. Both tools report the file
-path and size; the files live on the FreeCAD machine, not on the MCP client.
+`import_file` reads STEP (.step/.stp), IGES (.iges/.igs), BREP (.brep), DXF
+(.dxf), STL (.stl), OBJ (.obj), 3MF (.3mf) or PLY (.ply) from the FreeCAD
+machine into an open document; CAD formats import as Part objects, DXF imports
+as 2D Draft geometry (lines, circles, arcs) plus its layers, and mesh formats
+as Mesh objects. `export_objects` writes selected objects back to a file of
+the same families: STEP/IGES/BREP require Part shapes; STL/OBJ/3MF accept Mesh
+objects and also mesh Part shapes automatically (linear deflection 0.1 mm).
+`format` overrides the extension inferred from the path. Both tools report the
+file path and size; the files live on the FreeCAD machine, not on the MCP
+client.
 
 ## Spreadsheets and expressions
 

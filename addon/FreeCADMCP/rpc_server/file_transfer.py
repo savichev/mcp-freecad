@@ -3,7 +3,8 @@
 Import and export paths live on the machine running FreeCAD (the addon
 process), not on the MCP client. Formats are dispatched by file extension:
 CAD kernel formats (STEP/IGES/BREP) carry solids and keep a feature tree,
-mesh formats (STL/OBJ/3MF/PLY) carry triangulated geometry.
+DXF files carry 2D geometry as Draft objects (plus their layers), and mesh
+formats (STL/OBJ/3MF/PLY) carry triangulated geometry.
 """
 
 from __future__ import annotations
@@ -14,6 +15,7 @@ from typing import Any
 #: Extension -> (family, import helper name). The helper names are resolved
 #: lazily so the module loads without FreeCAD installed.
 _CAD_IMPORT_EXTENSIONS = {".step", ".stp", ".iges", ".igs", ".brep"}
+_DXF_IMPORT_EXTENSIONS = {".dxf"}
 _MESH_IMPORT_EXTENSIONS = {".stl", ".obj", ".3mf", ".ply"}
 
 #: Export format -> extension written when ``format`` overrides the path.
@@ -29,17 +31,19 @@ _DEFAULT_MESH_LINEAR_DEFLECTION = 0.1
 
 
 def classify_import(path: str) -> str:
-    """Return "cad" or "mesh" for *path*, raising on unsupported files."""
+    """Return "cad", "dxf" or "mesh" for *path*, raising on unsupported files."""
     if not os.path.isfile(path):
         raise ValueError(f"File not found: {path}")
     extension = os.path.splitext(path)[1].lower()
     if extension in _CAD_IMPORT_EXTENSIONS:
         return "cad"
+    if extension in _DXF_IMPORT_EXTENSIONS:
+        return "dxf"
     if extension in _MESH_IMPORT_EXTENSIONS:
         return "mesh"
     raise ValueError(
         f"Unsupported import format '{extension or path}'; supported: "
-        f"{', '.join(sorted(_CAD_IMPORT_EXTENSIONS | _MESH_IMPORT_EXTENSIONS))}. "
+        f"{', '.join(sorted(_CAD_IMPORT_EXTENSIONS | _DXF_IMPORT_EXTENSIONS | _MESH_IMPORT_EXTENSIONS))}. "
         "For .FCStd documents use reload_document, for other formats use execute_code."
     )
 
@@ -79,6 +83,11 @@ def import_into(doc: Any, path: str) -> list[dict[str, str]]:
         else:
             import Import
             Import.insert(path, doc.Name)
+    elif family == "dxf":
+        # FreeCAD's bundled C++ DXF reader; no ezdxf dependency. Creates Draft
+        # geometry plus a Layer/LayerContainer for the drawing's layers.
+        import importDXF
+        importDXF.insert(path, doc.Name)
     else:
         import Mesh
         Mesh.insert(path, doc.Name)
