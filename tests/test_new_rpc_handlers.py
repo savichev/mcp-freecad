@@ -211,6 +211,7 @@ def test_set_expression_sets_clears_and_reports_value(rpc_module) -> None:
     ("export_drawing", ["Doc", "Page", "dxf", None]),
     ("import_file", ["Doc", "/tmp/in.step"]),
     ("export_objects", ["Doc", ["Box"], "/tmp/out.step", None]),
+    ("get_spreadsheet", ["Doc", "Sheet"]),
     ("set_spreadsheet", ["Doc", "Sheet", {"A1": 1}]),
     ("set_expression", ["Doc", "Box", "Radius", "1"]),
 ])

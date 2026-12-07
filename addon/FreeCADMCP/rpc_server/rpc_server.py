@@ -841,6 +841,7 @@ class FreeCADRPC:
 
     def get_spreadsheet(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
         """Read used cells, evaluated values, formulas and aliases."""
+        self._require_method("get_spreadsheet")
         return _query_on_gui(
             lambda: self._get_spreadsheet_gui(doc_name, sheet_name),
             "get_spreadsheet", self._generation,

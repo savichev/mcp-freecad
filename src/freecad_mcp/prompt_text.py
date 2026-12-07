@@ -21,7 +21,18 @@ When creating content in FreeCAD, always follow these steps:
 
 6. If detailed customization or specialized operations are necessary, use execute_code() to run custom Python scripts.
 
-7. Manage screenshot feedback to save tokens. Tools that modify or inspect the
+7. Prefer the dedicated tools over custom scripts where they exist:
+   - get_mass_properties() measures volume, area, centre of mass, inertia and
+     can check objects for interference;
+   - create_drawing_page() plus export_drawing() produce 2D drawings (DXF/SVG/PDF);
+   - import_file()/export_objects() exchange STEP/IGES/BREP/STL/OBJ/3MF files;
+   - get_spreadsheet()/set_spreadsheet()/set_expression() drive parametric designs.
+
+8. Save the document when the work matters: save_document() writes the existing
+   file, save_document_as() chooses a new one. Unsaved work is lost when FreeCAD
+   closes, and close_document() does not ask for confirmation.
+
+9. Manage screenshot feedback to save tokens. Tools that modify or inspect the
    model accept optional `include_screenshot` and `view_name` parameters:
    - Pass include_screenshot=False when the image would not be informative:
      analytical or computational scripts whose result is printed output,
