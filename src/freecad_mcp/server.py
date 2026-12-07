@@ -1211,7 +1211,9 @@ def find_objects(
     volume_min: float | None = None,
     volume_max: float | None = None,
     limit: int = 100,
-) -> list[TextContent]:
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
     """Search for objects in a document by type, name, shape, or volume.
 
     Filters combine with AND; omitting one leaves that criterion unconstrained.
@@ -1230,13 +1232,27 @@ def find_objects(
         volume_max: Maximum Shape volume (mm^3).
         limit: Maximum number of matches to return (default 100). The reply
             reports whether more matches exist beyond the limit.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
 
     Returns:
         JSON with the matched objects (name, type_id, label, and volume when
-        available), the total match count, and a truncation flag.
+        available), the total match count, a truncation flag, and a screenshot.
     """
-    return find_objects_operation(get_freecad_connection(), doc_name, type_id, name_contains,
-                                  has_shape, volume_min, volume_max, limit)
+    return find_objects_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        type_id,
+        name_contains,
+        has_shape,
+        volume_min,
+        volume_max,
+        limit,
+        include_screenshot,
+        view_name,
+    )
 
 
 @tool
@@ -1255,7 +1271,9 @@ def create_array(
     angle: float = 360.0,
     center: list[float] | None = None,
     fuse: bool = False,
-) -> list[TextContent]:
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
     """Create a linear or polar Draft array from an existing object.
 
     Builds a ``use_link=False`` Draft array (a plain Part::FeaturePython
@@ -1283,13 +1301,32 @@ def create_array(
         angle: Polar total angle in degrees.
         center: Polar centre as 3 numbers; defaults to the origin.
         fuse: Merge copies into one solid (default False).
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
 
     Returns:
-        A message with the new array's name, type and element count.
+        A message with the new array's name, type and element count, and a screenshot.
     """
-    return create_array_operation(get_freecad_connection(), doc_name, base_name, array_type,
-                                  count_x, count_y, count_z, spacing_x, spacing_y, spacing_z,
-                                  count, angle, center, fuse)
+    return create_array_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        base_name,
+        array_type,
+        count_x,
+        count_y,
+        count_z,
+        spacing_x,
+        spacing_y,
+        spacing_z,
+        count,
+        angle,
+        center,
+        fuse,
+        include_screenshot,
+        view_name,
+    )
 
 
 @tool
@@ -1301,7 +1338,9 @@ def set_appearance(
     transparency: float | None = None,
     line_color: list[float] | None = None,
     line_width: float | None = None,
-) -> list[TextContent]:
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
     """Change an object's on-screen appearance (colour, transparency, lines).
 
     Appearance lives on the object's ViewObject, so this needs the FreeCAD GUI
@@ -1316,12 +1355,25 @@ def set_appearance(
         transparency: 0 (opaque) to 100 (fully transparent).
         line_color: Edge colour as an RGB or RGBA list.
         line_width: Positive edge width.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
 
     Returns:
-        A message listing the appearance properties that were changed.
+        A message listing the appearance properties that were changed, and a screenshot.
     """
-    return set_appearance_operation(get_freecad_connection(), doc_name, obj_name, color,
-                                    transparency, line_color, line_width)
+    return set_appearance_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        obj_name,
+        color,
+        transparency,
+        line_color,
+        line_width,
+        include_screenshot,
+        view_name,
+    )
 
 
 @tool

@@ -614,6 +614,7 @@ def set_expression_operation(
 
 def find_objects_operation(
     freecad: FreeCADConnection,
+    only_text_feedback: bool,
     doc_name: str,
     type_id: str | None = None,
     name_contains: str | None = None,
@@ -621,6 +622,8 @@ def find_objects_operation(
     volume_min: float | None = None,
     volume_max: float | None = None,
     limit: int = 100,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
 ) -> ToolResponse:
     try:
         res = freecad.find_objects(doc_name, type_id, name_contains, has_shape,
@@ -628,8 +631,12 @@ def find_objects_operation(
         if not res.get("success"):
             return _failure(f"Failed to search objects: {res.get('error')}", res)
         if not res.get("matches"):
-            return text_response(f"No objects in '{doc_name}' matched the filters.")
-        return json_response(res)
+            response = text_response(f"No objects in '{doc_name}' matched the filters.")
+        else:
+            response = json_response(res)
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
     except Exception as e:
         logger.error(f"Failed to find objects: {str(e)}")
         return error_response(f"Failed to find objects: {str(e)}")
@@ -637,6 +644,7 @@ def find_objects_operation(
 
 def create_array_operation(
     freecad: FreeCADConnection,
+    only_text_feedback: bool,
     doc_name: str,
     base_name: str,
     array_type: str,
@@ -650,16 +658,21 @@ def create_array_operation(
     angle: float,
     center: list[float] | None,
     fuse: bool,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
 ) -> ToolResponse:
     try:
         res = freecad.create_array(doc_name, base_name, array_type, count_x, count_y, count_z,
                                    spacing_x, spacing_y, spacing_z, count, angle, center, fuse)
-        if res.get("success"):
-            return text_response(
-                f"Created {res['array_type']} array '{res['array_name']}' "
-                f"({res['elements']} element(s), {res['type_id']}) from '{base_name}'."
-            )
-        return _failure(f"Failed to create array: {res.get('error')}", res)
+        if not res.get("success"):
+            return _failure(f"Failed to create array: {res.get('error')}", res)
+        response = text_response(
+            f"Created {res['array_type']} array '{res['array_name']}' "
+            f"({res['elements']} element(s), {res['type_id']}) from '{base_name}'."
+        )
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
     except Exception as e:
         logger.error(f"Failed to create array: {str(e)}")
         return error_response(f"Failed to create array: {str(e)}")
@@ -667,20 +680,26 @@ def create_array_operation(
 
 def set_appearance_operation(
     freecad: FreeCADConnection,
+    only_text_feedback: bool,
     doc_name: str,
     obj_name: str,
     color: list[float] | None,
     transparency: float | None,
     line_color: list[float] | None,
     line_width: float | None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
 ) -> ToolResponse:
     try:
         res = freecad.set_appearance(doc_name, obj_name, color, transparency,
                                      line_color, line_width)
-        if res.get("success"):
-            changed = ", ".join(res.get("changed", []))
-            return text_response(f"Updated appearance of '{res['object']}': {changed}.")
-        return _failure(f"Failed to set appearance: {res.get('error')}", res)
+        if not res.get("success"):
+            return _failure(f"Failed to set appearance: {res.get('error')}", res)
+        changed = ", ".join(res.get("changed", []))
+        response = text_response(f"Updated appearance of '{res['object']}': {changed}.")
+        skip_screenshot = only_text_feedback or not include_screenshot
+        screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+        return add_screenshot_if_available(response, screenshot, skip_screenshot)
     except Exception as e:
         logger.error(f"Failed to set appearance: {str(e)}")
         return error_response(f"Failed to set appearance: {str(e)}")
