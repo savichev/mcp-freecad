@@ -171,7 +171,7 @@ print(bridge.rpc_server_instance.server_address if bridge.rpc_server_instance el
 
 ## Подключение MCP-клиента
 
-Используйте [конфигурацию Claude Desktop из быстрого старта](README.ru.md#2-подключите-claude-desktop),
+Используйте [конфигурацию Claude Desktop из быстрого старта](../../README.ru.md#2-подключите-claude-desktop),
 чтобы запустить опубликованный пакет через `uvx`. Для удалённых установок
 FreeCAD см. [удалённые подключения](configuration.md#удалённые-подключения).
 
