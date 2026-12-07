@@ -142,7 +142,85 @@ def test_rpc_capture_runs_on_gui_and_cleans_temp_file(
     result = rpc_module.FreeCADRPC().get_active_screenshot("Top", 800, 600, "Box")
     if supported:
         assert result == base64.b64encode(b"png payload").decode()
-        assert calls == [("Top", 800, 600, "Box")]
+        assert calls == [("Top", 800, 600, "Box", None, None)]
     else:
         assert result is None and calls == []
+    assert list(tmp_path.iterdir()) == []
+
+
+def test_display_mode_helpers_skip_unsupported_and_restore(view_module: types.ModuleType) -> None:
+    class FakeVO:
+        DisplayMode = "Flat Lines"
+
+        def __init__(self, allowed: list[str]) -> None:
+            self._allowed = allowed
+
+        def getEnumerationsOfProperty(self, prop: str) -> list[str]:
+            return self._allowed
+
+    supported = types.SimpleNamespace(ViewObject=FakeVO(["Flat Lines", "Shaded", "Wireframe", "Points"]))
+    limited = types.SimpleNamespace(ViewObject=FakeVO(["Shaded"]))
+    doc = types.SimpleNamespace(Objects=[supported, limited])
+    changed = view_module._set_display_modes(doc, "wireframe")
+    assert supported.ViewObject.DisplayMode == "Wireframe"
+    assert limited.ViewObject.DisplayMode == "Flat Lines"
+    assert changed == [(supported.ViewObject, "Flat Lines")]
+    view_module._restore_display_modes(changed)
+    assert supported.ViewObject.DisplayMode == "Flat Lines"
+    assert view_module._BACKGROUND_MAP.get(None, "Framebuffer") == "Framebuffer"
+    assert view_module._BACKGROUND_MAP["transparent"] == "Transparent"
+
+
+def test_screenshot_applies_background_and_restores_display_mode(
+    view_module: types.ModuleType, tmp_path: Path,
+) -> None:
+    shown = Mock()
+    shown.getSize.return_value = (1600, 1200)
+    seen: dict[str, Any] = {}
+
+    def save(path: str, width: int, height: int, current: str, background: str) -> None:
+        seen["background"] = background
+        seen["display_mode_during"] = mode_holder.ViewObject.DisplayMode
+        Path(path).write_bytes(b"screenshot")
+
+    shown.saveImage.side_effect = save
+    view_module.FreeCADGui.activeView.return_value = shown
+
+    class FakeVO:
+        DisplayMode = "Flat Lines"
+
+        def getEnumerationsOfProperty(self, prop: str) -> list[str]:
+            return ["Flat Lines", "Shaded", "Wireframe", "Points"]
+
+    mode_holder = types.SimpleNamespace(ViewObject=FakeVO())
+    view_module.FreeCAD.ActiveDocument = types.SimpleNamespace(
+        Objects=[mode_holder], getObject=lambda name: mode_holder,
+    )
+    target = tmp_path / "bg.png"
+    assert view_module.save_active_screenshot(
+        str(target), "Top", 800, 600, None, "transparent", "wireframe",
+    ) is True
+    assert target.read_bytes() == b"screenshot"
+    assert seen["background"] == "Transparent"
+    assert seen["display_mode_during"] == "Wireframe"
+    assert mode_holder.ViewObject.DisplayMode == "Flat Lines"
+
+
+def test_rpc_capture_forwards_background_and_display_mode(
+    rpc_module: types.ModuleType, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    make_temp = rpc_module.tempfile.mkstemp
+    monkeypatch.setattr(rpc_module.tempfile, "mkstemp", lambda **kwargs: make_temp(dir=tmp_path, **kwargs))
+    calls: list[tuple[Any, ...]] = []
+
+    def save(path: str, *args: Any) -> bool:
+        calls.append(args)
+        Path(path).write_bytes(b"png payload")
+        return True
+
+    monkeypatch.setattr(rpc_module, "get_displayed_3d_view", lambda: object())
+    monkeypatch.setattr(rpc_module, "save_active_screenshot", save)
+    result = rpc_module.FreeCADRPC().get_active_screenshot("Top", 800, 600, "Box", None, "white", "wireframe")
+    assert result == base64.b64encode(b"png payload").decode()
+    assert calls == [("Top", 800, 600, "Box", "white", "wireframe")]
     assert list(tmp_path.iterdir()) == []

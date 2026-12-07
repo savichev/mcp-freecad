@@ -897,6 +897,8 @@ def get_view(
     width: int | None = None,
     height: int | None = None,
     focus_object: str | None = None,
+    background: Literal["current", "white", "black", "transparent"] | None = None,
+    display_mode: Literal["shaded", "wireframe", "flat_lines", "points"] | None = None,
 ) -> list[ImageContent | TextContent]:
     """Get a screenshot of the active view.
 
@@ -917,11 +919,21 @@ def get_view(
             dimension is omitted, that dimension uses the viewport size.
         height: Requested height in pixels, following the same sizing rules.
         focus_object: The name of the object to focus on. If not specified, fits all objects in the view.
+        background: The image background: "current" (default, the viewport
+            as displayed), "white", "black" or "transparent". Transparent is
+            useful for embedding the render in documentation.
+        display_mode: Temporarily switch every viewable object to this display
+            mode for the capture, then restore the originals: "shaded",
+            "wireframe", "flat_lines" or "points". The document state is left
+            untouched, so repeated calls give the same result.
 
     Returns:
         A screenshot of the active view.
     """
-    return get_view_operation(get_freecad_connection(), view_name, width, height, focus_object)
+    return get_view_operation(
+        get_freecad_connection(), view_name, width, height, focus_object,
+        background=background, display_mode=display_mode,
+    )
 
 
 @tool

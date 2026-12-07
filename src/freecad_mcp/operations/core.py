@@ -257,9 +257,14 @@ def get_view_operation(
     width: int | None = None,
     height: int | None = None,
     focus_object: str | None = None,
+    background: str | None = None,
+    display_mode: str | None = None,
 ) -> ToolResponse:
     try:
-        screenshot = freecad.get_active_screenshot(view_name, width, height, focus_object)
+        screenshot = freecad.get_active_screenshot(
+            view_name, width, height, focus_object,
+            background=background, display_mode=display_mode,
+        )
         if screenshot is not None:
             return [ImageContent(type="image", data=screenshot, mimeType="image/png")]
         return error_response("Cannot get screenshot in the current view type (such as TechDraw or Spreadsheet)")

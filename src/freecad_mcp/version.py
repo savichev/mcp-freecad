@@ -21,7 +21,10 @@ from typing import Any
 # TechDraw section views and BOM spreadsheets.
 # Protocol 11 adds Part Design bodies/features and inter-object measurement.
 # Protocol 12 adds the Part Design create_pattern method (linear/polar).
-PROTOCOL_VERSION = 12
+# Protocol 13 adds get_active_screenshot background/display_mode controls,
+# the fem_mesh method and the assembly joint methods (create_joint,
+# ground_component, solve_assembly, list_joints).
+PROTOCOL_VERSION = 13
 
 try:
     __version__ = version("freecad-mcp")

@@ -216,3 +216,27 @@ def test_settings_command_reports_failed_save(commands, monkeypatch) -> None:
     console.PrintMessage.assert_not_called()
     assert "not saved" in console.PrintError.call_args.args[0]
     assert "disk full" in status_bar.showMessage.call_args.args[0]
+
+
+def test_screenshot_tail_extends_only_as_far_as_set_params(monkeypatch) -> None:
+    conn = FreeCADConnection()
+    call = Mock(return_value=None)
+    monkeypatch.setattr(conn, "_call", call)
+    conn.get_active_screenshot("Top")
+    call.assert_called_once_with("get_active_screenshot", "Top", None, None, None)
+    conn.get_active_screenshot("Top", background="white")
+    call.assert_called_with("get_active_screenshot", "Top", None, None, None, None, "white")
+    conn.get_active_screenshot("Top", display_mode="wireframe")
+    call.assert_called_with("get_active_screenshot", "Top", None, None, None, None, None, "wireframe")
+    conn.get_active_screenshot("Top", doc_name="D", background="white", display_mode="wireframe")
+    call.assert_called_with("get_active_screenshot", "Top", None, None, None, "D", "white", "wireframe")
+
+
+def test_get_view_operation_forwards_render_params() -> None:
+    capture = Mock(return_value="img")
+    conn = NS(get_active_screenshot=capture)
+    result = get_view_operation(conn, "Top", background="white", display_mode="wireframe")
+    capture.assert_called_once_with(
+        "Top", None, None, None, background="white", display_mode="wireframe",
+    )
+    assert not isinstance(result, ErrorResponse)

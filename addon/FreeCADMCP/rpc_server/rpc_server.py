@@ -654,10 +654,14 @@ class FreeCADRPC:
         height: int | None = None,
         focus_object: str | None = None,
         doc_name: str | None = None,
+        background: str | None = None,
+        display_mode: str | None = None,
     ) -> str | None:
         """Capture the displayed view, optionally restricted to its document.
 
-        None means no matching displayed 3D view. Other failures are RPC faults.
+        ``background``/``display_mode`` are forwarded to the capture (None
+        keeps the current viewport background and display state). None means
+        no matching displayed 3D view. Other failures are RPC faults.
         The GUI task owns the file, including cleanup after a caller timeout.
         """
         def task() -> dict[str, Any]:
@@ -672,7 +676,10 @@ class FreeCADRPC:
             fd, tmp_path = tempfile.mkstemp(suffix=".png")
             os.close(fd)
             try:
-                result = save_active_screenshot(tmp_path, view_name, width, height, focus_object)
+                result = save_active_screenshot(
+                    tmp_path, view_name, width, height, focus_object,
+                    background, display_mode,
+                )
                 if result is not True:
                     raise RuntimeError(f"Screenshot failed: {result}")
                 with open(tmp_path, "rb") as stream:

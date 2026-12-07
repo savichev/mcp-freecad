@@ -31,7 +31,7 @@
 | `get_objects` | Get all objects in a document. |
 | `get_object` | Get one object in a document. |
 | `find_objects` | Search objects by type, name, shape, or volume. |
-| `get_view` | Get a screenshot of the active view. |
+| `get_view` | Get a screenshot of the active view, optionally with a background (`white`/`black`/`transparent`) and a display mode (`shaded`/`wireframe`/`flat_lines`/`points`). |
 | `set_appearance` | Set an object's colour, transparency, line colour and width (GUI only). |
 | `get_mass_properties` | Measure shapes: volume, area, centre of mass, inertia, bounding box, optional pairwise interference. |
 | `measure_distance` | Minimum distance between two object shapes, with closest points. |
