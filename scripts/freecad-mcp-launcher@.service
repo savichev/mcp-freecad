@@ -1,0 +1,22 @@
+[Unit]
+Description=FreeCAD MCP launcher instance %i: start the FreeCAD GUI on demand and proxy its RPC
+Documentation=file://%h/.local/bin/freecad-mcp-launcher.py
+
+[Service]
+Type=simple
+# Per-instance settings (DISPLAY, LAUNCHER_PORT, LAUNCHER_RPC_PORT,
+# LAUNCHER_SCOPE_UNIT, LAUNCHER_FREECAD_BIN) come from an env file so one
+# template can run many isolated instances on a single host. Create
+# ~/.config/freecad-mcp/launcher-<i>.env, e.g.:
+#   DISPLAY=:0
+#   LAUNCHER_PORT=9878
+#   LAUNCHER_RPC_PORT=9877
+#   LAUNCHER_SCOPE_UNIT=freecad-gui-2
+#   LAUNCHER_FREECAD_BIN=freecad
+EnvironmentFile=%h/.config/freecad-mcp/launcher-%i.env
+ExecStart=/usr/bin/python3 %h/.local/bin/freecad-mcp-launcher.py
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

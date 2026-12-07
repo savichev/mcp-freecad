@@ -2,6 +2,7 @@ import functools
 import logging
 import xmlrpc.client
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from typing import Annotated, Any, AsyncIterator, Callable, Dict, Literal
 
 import anyio
@@ -79,8 +80,53 @@ from .operations import (
     set_spreadsheet_operation,
 )
 from .prompt_text import ASSET_CREATION_STRATEGY
-from .responses import ErrorResponse, ToolResponse
+from .responses import (
+    ErrorResponse,
+    ToolResponse,
+    error_response,
+    json_response,
+    text_response,
+)
 from .server_state import ServerState
+from .pool import (
+    DEFAULT_NODES_PATH,
+    BenchmarkError,
+    NodePool,
+    NodeRecord,
+    RegistryError,
+    RoutingError,
+    TaskQueueError,
+    load_benchmark_profile,
+)
+
+# Per-call routing hints set by the @tool wrapper from the incoming kwargs, so
+# get_freecad_connection() can route by document affinity / task class without
+# every tool threading them through by hand (the MCP SDK passes all tool
+# arguments as kwargs). None means "no hint" -> policy routing.
+_routing_doc_name: ContextVar[str | None] = ContextVar("routing_doc_name", default=None)
+_routing_task_class: ContextVar[str | None] = ContextVar("routing_task_class", default=None)
+
+# Maps heavy tools onto benchmark task classes so capability routing can prefer
+# a node that benchmarks fastest for that family of work. Tools absent here
+# route by weight/load with a neutral cost.
+_TOOL_TASK_CLASS = {
+    "boolean_operation": "booleans",
+    "fillet": "booleans",
+    "chamfer": "booleans",
+    "create_body": "part_design",
+    "create_pad": "part_design",
+    "create_pocket": "part_design",
+    "create_revolution": "part_design",
+    "get_mass_properties": "measurements",
+    "measure_distance": "measurements",
+    "measure_angle": "measurements",
+    "create_drawing_page": "techdraw",
+    "export_drawing": "techdraw",
+    "add_drawing_dimension": "techdraw",
+    "add_drawing_annotation": "techdraw",
+    "add_drawing_section": "techdraw",
+    "add_drawing_bom": "techdraw",
+}
 
 
 logging.basicConfig(
@@ -118,6 +164,11 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 11: Part Design bodies and features are complex parametric
     # modelling; distance/angle measurement stays scoped (read-only).
     "create_body", "create_pad", "create_pocket", "create_revolution",
+    # Protocol 12 (node pool): node management and task submission are
+    # owner-level operations (submit runs arbitrary code), hidden in restricted
+    # mode like Python execution; list_nodes/pool_status/get_pool_task_status
+    # stay visible as read-only diagnostics and routing is transparent.
+    "add_node", "remove_node", "benchmark_node", "submit_pool_task",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -141,10 +192,18 @@ def configure_restricted_mode(enabled: bool) -> None:
 async def server_lifespan(server: FastMCP) -> AsyncIterator[Dict[str, Any]]:
     try:
         logger.info("FreeCADMCP server starting up")
+        if state.pool is not None:
+            state.pool.start()
+            logger.info(
+                "Node pool started with %d node(s) from %s",
+                len(state.pool.registry), state.pool.registry.path)
         # GUI RPC is optional for headless tools and tool discovery. Connect on
         # the first RPC-backed call instead of blocking MCP initialization.
         yield {}
     finally:
+        if state.pool is not None:
+            logger.info("Stopping node pool task queue")
+            state.pool.stop()
         if state.freecad_connection:
             logger.info("Disconnecting from FreeCAD on shutdown")
             state.freecad_connection.disconnect()
@@ -228,7 +287,15 @@ def tool(fn: Callable[..., ToolResponse]) -> Callable[..., ToolResponse | CallTo
         if state.restricted_mode and fn.__name__ in RESTRICTED_TOOLS:
             return CallToolResult(content=[TextContent(type="text", text=
                 f"RESTRICTED_MODE: {fn.__name__} is disabled; no operation started.")], isError=True)
-        response = fn(*args, **kwargs)
+        # The SDK passes every tool argument as a kwarg; surface the document
+        # and task class so pool routing can use affinity/capability hints.
+        doc_token = _routing_doc_name.set(kwargs.get("doc_name"))
+        task_token = _routing_task_class.set(_TOOL_TASK_CLASS.get(fn.__name__))
+        try:
+            response = fn(*args, **kwargs)
+        finally:
+            _routing_doc_name.reset(doc_token)
+            _routing_task_class.reset(task_token)
         is_error = isinstance(response, ErrorResponse)
         with state.lock:
             notice, state.version_notice = state.version_notice, None
@@ -253,7 +320,12 @@ def tool(fn: Callable[..., ToolResponse]) -> Callable[..., ToolResponse | CallTo
     return wrapper
 
 
-def get_freecad_connection() -> FreeCADConnection:
+def get_freecad_connection(doc_name: str | None = None,
+                           task_class: str | None = None,
+                           node: str | None = None) -> FreeCADConnection:
+    pool = state.pool
+    if pool is not None:
+        return _get_pool_connection(pool, doc_name, task_class, node)
     current = state
     with current.lock:
         cached = current.freecad_connection
@@ -268,6 +340,56 @@ def get_freecad_connection() -> FreeCADConnection:
         return _check_freecad_connection(current)
     finally:
         current.connection_lock.release()
+
+
+def _get_pool_connection(pool: NodePool, doc_name: str | None = None,
+                         task_class: str | None = None,
+                         node: str | None = None) -> FreeCADConnection:
+    """Resolve a node connection in pool mode (affinity, then capability/load)."""
+    router = pool.router
+    if doc_name is None:
+        doc_name = _routing_doc_name.get()
+    if task_class is None:
+        task_class = _routing_task_class.get()
+    if node is None:
+        if doc_name is not None:
+            node = router.resolve_document(doc_name)
+            if node is None:
+                raise Exception(
+                    f"Document '{doc_name}' is not available on any healthy pool node. "
+                    "Its owner may be down: restore the node, or reopen the document "
+                    "from its saved file (pool routing keeps a document on its owner)."
+                )
+        else:
+            try:
+                node = router.select(task_class=task_class)
+            except RoutingError as exc:
+                raise Exception(str(exc)) from exc
+    connection = pool.connection_for(node)
+    _verify_pool_node(pool, node, connection)
+    return connection
+
+
+def _verify_pool_node(pool: NodePool, node: str,
+                      connection: FreeCADConnection) -> None:
+    """Ping + version-check a node once; mark it down if it does not answer."""
+    if pool.is_verified(node):
+        return
+    router = pool.router
+    try:
+        if not connection.ping():
+            raise Exception("ping returned False")
+        notice = connection.check_addon_version()
+    except Exception as exc:
+        router.mark_down(node)
+        pool.invalidate(node)
+        raise Exception(f"Pool node '{node}' is unreachable: {exc}") from exc
+    router.mark_up(node)
+    pool.mark_verified(node)
+    if notice:
+        with state.lock:
+            state.version_notice = notice
+        logger.warning(f"Node '{node}': {notice}")
 
 
 def _check_freecad_connection(current: ServerState) -> FreeCADConnection:
@@ -328,7 +450,17 @@ def create_document(ctx: Context, name: str) -> list[TextContent]:
         }
         ```
     """
-    return create_document_operation(get_freecad_connection(), name)
+    pool = state.pool
+    if pool is None:
+        return create_document_operation(get_freecad_connection(), name)
+    # Pool mode: pick a node for the fresh document and bind the affinity to
+    # its actual (sanitised) name so later calls reach the same node.
+    node = pool.router.select()
+    connection = _get_pool_connection(pool, node=node)
+    return create_document_operation(
+        connection, name,
+        on_created=lambda actual: pool.router.assign_document(actual, node=node),
+    )
 
 
 @tool
@@ -2234,6 +2366,295 @@ def run_fem_analysis(
     )
 
 
+def _pool_or_error() -> NodePool | ErrorResponse:
+    pool = state.pool
+    if pool is None:
+        return error_response(
+            "The node pool is not configured. Start the server with --nodes PATH "
+            "or FREECAD_MCP_NODES=PATH to manage a pool of FreeCAD nodes; without "
+            "a registry the server uses its single configured FreeCAD connection.")
+    return pool
+
+
+def _node_summary(pool: NodePool, record: NodeRecord) -> dict[str, Any]:
+    router = pool.router
+    benchmark = record.benchmark or {}
+    return {
+        "name": record.name,
+        "host": record.host,
+        "port": record.port,
+        "enabled": record.enabled,
+        "healthy": router.is_healthy(record.name),
+        "down": router.is_down(record.name),
+        "weight": record.weight,
+        "labels": record.labels,
+        "load": router.load_of(record.name),
+        "documents": router.documents_of(record.name),
+        "has_benchmark": bool(benchmark),
+        "benchmark_costs": benchmark.get("costs"),
+    }
+
+
+@tool
+def list_nodes(ctx: Context) -> list[TextContent]:
+    """List the FreeCAD nodes in the pool with health, weight and benchmark state.
+
+    Returns the registry path, routing policy, and per-node details (host:port,
+    enabled/healthy/down, weight, labels, current load, documents owned, and
+    the benchmark cost profile when one has been attached).
+
+    Returns:
+        JSON with the pool summary and every node.
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    router = pool.router
+    nodes = [_node_summary(pool, record) for record in pool.registry.list()]
+    return json_response({
+        "registry": str(pool.registry.path),
+        "policy": router.policy,
+        "node_count": len(nodes),
+        "healthy_count": sum(1 for node in nodes if node["healthy"]),
+        "nodes": nodes,
+    })
+
+
+@tool
+def add_node(
+    ctx: Context,
+    name: str,
+    host: str = "localhost",
+    port: int = 9875,
+    token: str | None = None,
+    labels: list[str] | None = None,
+    weight: float = 1.0,
+    enabled: bool = True,
+    check: bool = True,
+) -> list[TextContent]:
+    """Register a FreeCAD node in the pool by hand (manual installation).
+
+    ``name`` is a unique routing key (letters, digits, ``_`` and ``-``). ``host``
+    and ``port`` point at the node's addon RPC (a remote FreeCAD, or another
+    instance on this host). ``token`` is the addon auth token when set. ``weight``
+    scales this node's share of new work; ``labels`` are free-form tags. With
+    ``check`` (default) the node is pinged once and marked up/down accordingly.
+
+    Args:
+        name: Unique node name.
+        host: Node host (default localhost).
+        port: Addon RPC port (default 9875).
+        token: Optional addon auth token.
+        labels: Optional free-form labels.
+        weight: Routing weight, positive (default 1.0).
+        enabled: Whether the node participates in routing (default True).
+        check: Ping the node once after registering (default True).
+
+    Returns:
+        JSON confirming registration and reachability.
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    try:
+        record = NodeRecord(name=name, host=host, port=port, token=token,
+                            labels=list(labels or []), weight=weight, enabled=enabled)
+        record.validate()
+        pool.registry.add(record, replace=False)
+        pool.registry.save()
+    except RegistryError as exc:
+        return error_response(f"Failed to add node: {exc}")
+    reachable: bool | None = None
+    error: str | None = None
+    if check:
+        try:
+            connection = pool.connection_for(name)
+            reachable = bool(connection.ping())
+            connection.check_addon_version()
+            if reachable:
+                pool.router.mark_up(name)
+                pool.mark_verified(name)
+            else:
+                pool.router.mark_down(name)
+                reachable = None
+                error = "node did not answer ping"
+        except Exception as exc:
+            pool.router.mark_down(name)
+            reachable = False
+            error = str(exc)
+    return json_response({"added": name, "reachable": reachable, "error": error,
+                          "node": _node_summary(pool, record)})
+
+
+@tool
+def remove_node(ctx: Context, name: str) -> list[TextContent]:
+    """Remove a node from the pool and release the documents it owned.
+
+    The registry file is updated. Documents whose affinity pointed at this node
+    are dropped (a saved document can be reopened on another node from its file).
+
+    Args:
+        name: Node to remove.
+
+    Returns:
+        JSON confirming removal and any released documents.
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    try:
+        pool.registry.remove(name)
+        released = pool.router.drop_node(name)
+        pool.invalidate(name)
+        pool.registry.save()
+    except RegistryError as exc:
+        return error_response(f"Failed to remove node: {exc}")
+    return json_response({"removed": name, "released_documents": released})
+
+
+@tool
+def benchmark_node(
+    ctx: Context,
+    name: str,
+    path: str | None = None,
+    profile: dict[str, Any] | None = None,
+) -> list[TextContent]:
+    """Attach a benchmark capacity profile to a node (R5=a: import the report).
+
+    Reads a ``benchmark_freecad.py --json`` report from ``path`` (a file on the
+    server host) or an inline ``profile`` object, reduces it to per-task-class
+    costs, and stores them on the node so capability routing can prefer it for
+    the work it is fastest at. Run the benchmark on the node's machine and copy
+    the JSON to the server, or paste it as ``profile``.
+
+    Args:
+        name: Node to score.
+        path: Path to a benchmark JSON report (mutually exclusive with profile).
+        profile: Inline benchmark report or cost profile object.
+
+    Returns:
+        JSON with the stored per-class costs and machine metadata.
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    if (path is None) == (profile is None):
+        return error_response("Provide exactly one of 'path' or 'profile'.")
+    try:
+        loaded = load_benchmark_profile(profile if profile is not None else path)
+        pool.registry.set_benchmark(name, loaded.to_dict())
+        pool.registry.save()
+    except (RegistryError, BenchmarkError) as exc:
+        return error_response(f"Failed to attach benchmark: {exc}")
+    return json_response({"node": name, "costs": loaded.costs, "meta": loaded.meta})
+
+
+@tool
+def pool_status(ctx: Context) -> list[TextContent]:
+    """Report overall pool health, routing configuration and task-queue state.
+
+    Returns the registry path, routing policy, healthy/down node lists, task
+    queue settings, task counters, and which documents each node owns.
+
+    Returns:
+        JSON pool status.
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    router = pool.router
+    tasks = pool.tasks
+    names = pool.node_names()
+    return json_response({
+        "registry": str(pool.registry.path),
+        "policy": router.policy,
+        "node_count": len(pool.registry),
+        "healthy_nodes": [record.name for record in router.healthy_nodes()],
+        "down_nodes": sorted(n for n in names if router.is_down(n)),
+        "routing": {
+            "max_concurrent_tasks": tasks.max_concurrent,
+            "max_retries": tasks.max_retries,
+        },
+        "tasks": {
+            "total": len(tasks.list_tasks()),
+            "running": tasks.running,
+            "pending": len(tasks.list_tasks(state="pending")),
+            "failed": len(tasks.list_tasks(state="failed")),
+        },
+        "documents": {n: router.documents_of(n) for n in names},
+    })
+
+
+@tool
+def submit_pool_task(
+    ctx: Context,
+    code: str,
+    doc_name: str | None = None,
+    task_class: str | None = None,
+    timeout: float | None = None,
+) -> list[TextContent]:
+    """Queue Python code to run asynchronously on a pool node (R6=b).
+
+    The dispatcher assigns the task to a node (document affinity first, then
+    capability/load), launches it with the node's ``execute_code_async`` so the
+    FreeCAD GUI thread is never blocked, and polls until it finishes. If the node
+    fails, the task fails over to another healthy node. Use
+    ``get_pool_task_status`` with the returned id to follow progress. Long
+    geometry work belongs here rather than in a synchronous tool call.
+
+    Args:
+        code: Python to execute on the node (may use the node's ``commit`` helper
+            for GUI-thread document writes).
+        doc_name: Document the task works on, for affinity routing (optional).
+        task_class: Benchmark task family for capability routing (optional).
+        timeout: Seconds before the task is abandoned (default from registry).
+
+    Returns:
+        JSON with the new task id and its initial state.
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    try:
+        task_id = pool.tasks.submit(code, doc_name=doc_name,
+                                    task_class=task_class or "execute_code",
+                                    timeout=timeout)
+    except TaskQueueError as exc:
+        return error_response(f"Failed to submit task: {exc}")
+    return json_response({"task_id": task_id, "state": "pending",
+                          "doc_name": doc_name, "task_class": task_class})
+
+
+@tool
+def get_pool_task_status(
+    ctx: Context,
+    task_id: str | None = None,
+    state: str | None = None,
+) -> list[TextContent]:
+    """Get the state/result of a pool task, or list tasks.
+
+    With ``task_id`` returns that task (state pending/running/done/failed/
+    cancelled, node, job id, error/traceback). Without it returns tasks,
+    optionally filtered by ``state``.
+
+    Args:
+        task_id: A task id from submit_pool_task (optional).
+        state: Filter listed tasks by state (optional).
+
+    Returns:
+        JSON task record(s).
+    """
+    pool = _pool_or_error()
+    if isinstance(pool, ErrorResponse):
+        return pool
+    if task_id:
+        try:
+            return json_response(pool.tasks.status(task_id))
+        except TaskQueueError as exc:
+            return error_response(str(exc))
+    return json_response({"tasks": pool.tasks.list_tasks(state=state)})
+
+
 @mcp.prompt()
 def asset_creation_strategy() -> str:
     if state.restricted_mode:
@@ -2273,6 +2694,14 @@ def main():
     parser.add_argument("--only-text-feedback", action="store_true", help="Only return text feedback")
     parser.add_argument("--host", type=_validate_host, default="localhost", help="Host address of the FreeCAD RPC server to connect to (default: localhost)")
     parser.add_argument("--rpc-port", type=int, default=None, help="Port of the FreeCAD RPC server to connect to (default: 9875, or the FREECAD_MCP_RPC_PORT environment variable)")
+    parser.add_argument(
+        "--nodes",
+        default=None,
+        help="Path to a node-pool registry JSON (falls back to the "
+        "FREECAD_MCP_NODES environment variable). When set, the server routes "
+        "work across the pool of FreeCAD nodes instead of a single connection; "
+        "--host/--rpc-port are then ignored.",
+    )
     parser.add_argument(
         "--auth-token",
         default=None,
@@ -2356,8 +2785,24 @@ def main():
     state.auth_token = args.auth_token or os.environ.get("FREECAD_MCP_TOKEN") or None
     from .headless import parse_command
     state.freecadcmd = parse_command(args.freecadcmd)
+    nodes_path = args.nodes or os.environ.get("FREECAD_MCP_NODES")
+    if nodes_path:
+        from pathlib import Path
+        registry_path = Path(nodes_path).expanduser()
+        if not registry_path.exists():
+            parser.error(f"node registry not found: {registry_path}")
+        try:
+            state.pool = NodePool.from_path(registry_path,
+                                            restricted_mode=state.restricted_mode)
+        except RegistryError as exc:
+            parser.error(f"invalid node registry: {exc}")
+        state.pool.sync_settings()
+        logger.info(
+            "Node pool enabled from %s with %d node(s); --host/--rpc-port ignored",
+            state.pool.registry.path, len(state.pool.registry))
     logger.info(f"Only text feedback: {state.only_text_feedback}")
-    logger.info(f"Connecting to FreeCAD RPC server at: {state.rpc_host}:{state.rpc_port}")
+    if state.pool is None:
+        logger.info(f"Connecting to FreeCAD RPC server at: {state.rpc_host}:{state.rpc_port}")
     if state.auth_token:
         logger.info("Auth token configured for RPC connection")
     if args.transport == "stdio":

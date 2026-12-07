@@ -314,6 +314,17 @@ least one field is required. ViewObject exists only in the FreeCAD GUI
 process, so this tool reports an error for headless documents, and geometry is
 never touched.
 
+## Node pool
+
+When the server runs with a node registry (`--nodes` / `FREECAD_MCP_NODES`),
+work is spread across several FreeCAD nodes: document affinity keeps a
+document on its owner, and document-less work goes to the node with the best
+benchmark/weight/load score. `list_nodes`, `add_node`, `remove_node`,
+`benchmark_node`, `pool_status`, `submit_pool_task` and
+`get_pool_task_status` manage and use the pool. The pool coordinates tasks, not
+a shared file — see [Node pool](node-pool.md) for the registry format, routing,
+benchmarks and the multi-instance launcher.
+
 ## Property and error contracts
 
 Rotation angles in property input and output are in degrees (protocol 2).

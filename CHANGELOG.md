@@ -9,6 +9,21 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.7.0] - 2026-12-07
+
+### Added
+
+- Node pool: drive several FreeCAD nodes from one MCP server and spread work across them, enabled by a registry (`--nodes` / `FREECAD_MCP_NODES`). Document affinity keeps a document on its owner; document-less work routes by benchmark/weight/load score.
+- Node tools: `list_nodes`, `add_node`, `remove_node`, `benchmark_node`, `pool_status`, `submit_pool_task`, `get_pool_task_status`.
+- Asynchronous task queue with failover: `submit_pool_task` runs code through a node's `execute_code_async` (the FreeCAD GUI thread is never blocked) and moves the task to another healthy node when one becomes unreachable; a code error on a healthy node is not retried.
+- Benchmark integration: `benchmark_node` imports a `benchmark_freecad.py` JSON report as a per-node capacity profile (`booleans`/`part_design`/`measurements`/`techdraw`/`meshing`).
+- Multi-instance launcher template `scripts/freecad-mcp-launcher@.service` (per-instance env file) to run several isolated FreeCAD GUI instances on one host.
+- Documentation: `docs/node-pool.md` + `docs/ru/node-pool.md`, a node-pool section in the tool catalogs, and a note that pool management tools are hidden in restricted mode.
+
+The RPC protocol version stays at 11: the pool is server-side and reuses the
+existing addon RPC methods (`ping`, `get_rpc_status`, `create_document`,
+`execute_code_async`, `get_async_status`).
+
 ## [0.6.0] - 2026-12-07
 
 ### Added
