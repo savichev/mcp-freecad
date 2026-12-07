@@ -1,15 +1,20 @@
-# Build and publish the MCP server image to GitHub Container Registry.
+# Build and publish the MCP server image to GitHub Container Registry, and
+# publish a GitHub Release whose notes come from the matching CHANGELOG entry.
 #
 # Triggers:
-#   - a version tag (vX.Y.Z): pushes <version>, <major>.<minor> and latest;
-#   - a manual dispatch: pushes latest from the selected ref.
+#   - a version tag (vX.Y.Z): verifies the tag matches the package version,
+#     pushes <version>, <major>.<minor> and latest, and creates a GitHub
+#     Release from the CHANGELOG.md section for that version;
+#   - a manual dispatch: pushes latest from the selected ref only (no tag
+#     check and no release).
 #
 # The package is created under ghcr.io/<owner>/<repo>. For the image to be
 # publicly pullable, set the package visibility to Public once (GitHub repo ->
 # Packages -> the package -> Package settings -> Change visibility); packages
 # created from a public repository normally inherit public visibility.
 #
-# No secrets are needed: GITHUB_TOKEN with packages:write is enough for GHCR.
+# No secrets are needed: GITHUB_TOKEN with packages:write and contents:write
+# is enough for GHCR and GitHub Releases.
 
 name: release
 
@@ -19,7 +24,7 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: read
+  contents: write
   packages: write
 
 env:
@@ -30,6 +35,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+
+      # Fail fast before building if the tag and the single source of version
+      # truth (package.xml) disagree.
+      - name: Verify tag matches package version
+        if: github.ref_type == 'tag'
+        run: |
+          tag_version="${GITHUB_REF_NAME#v}"
+          package_version=$(python3 -c "import xml.etree.ElementTree as ET; ns='{https://wiki.freecad.org/Package_Metadata}'; print(ET.parse('addon/FreeCADMCP/package.xml').getroot().findtext(ns + 'version').strip())")
+          if [ "$tag_version" != "$package_version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME implies version '$tag_version' but package.xml declares '$package_version'. Run scripts/bump_version.py before tagging."
+            exit 1
+          fi
+          echo "Tag and package.xml version agree: $package_version"
 
       - name: Set up QEMU
         uses: docker/setup-qemu-action@v3
@@ -66,3 +84,28 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
           cache-to: type=gha,mode=max
+
+      # CHANGELOG.md is the single source of release notes; the section for the
+      # released version becomes the GitHub Release body. A missing section is
+      # a hard error so a release never ships without its changelog entry.
+      - name: Publish GitHub Release
+        if: github.ref_type == 'tag'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          notes=$(mktemp)
+          awk -v ver="$version" '
+            index($0, "## [" ver "]") == 1 { found = 1; next }
+            found && /^## \[/ { exit }
+            found { print }
+          ' CHANGELOG.md > "$notes"
+          if [ ! -s "$notes" ]; then
+            echo "::error::CHANGELOG.md has no section for version $version. Add a '## [$version] - <date>' entry before tagging."
+            exit 1
+          fi
+          if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            gh release edit "$GITHUB_REF_NAME" --notes-file "$notes"
+          else
+            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes"
+          fi
