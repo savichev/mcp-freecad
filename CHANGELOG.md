@@ -19,6 +19,11 @@ upstream version they are based on.
 
 - RPC protocol version bumped to 18 (four new methods); the batch tools are scoped (read-only) like measurement — the DXF/BOM exports write files on the FreeCAD machine without touching the document.
 
+### Fixed
+
+- `import_file` (DXF) and `dxf_to_solid` no longer block on the modal DXF import dialog in the GUI: the Draft `dxfShowDialog` preference is temporarily cleared around an RPC-driven import and restored afterwards, so the GUI thread is not left waiting for a user who is not there.
+- `cam_profile` no longer blocks on the modal G-code editor dialog that script post processors (fanuc, dynapath, estlcam) open in the GUI; the job's `PostProcessorArgs` now carry `--no-show-editor`, and the job/operation are built directly on the target document instead of switching the active document mid-dispatch.
+
 ## [0.8.5] - 2026-12-08
 
 ### Added
