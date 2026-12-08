@@ -29,7 +29,13 @@ res = create_drawing_package(
 assert res.get("success"), res
 assert res["page_name"] == "Package", res
 assert len(res["view_names"]) == 3, res
-assert res["title_block"].get("title") == "Native Bracket", res
+# title_block is filtered to the template's editable-text keys, which differ
+# between FreeCAD versions; applied keys must reach the template and the
+# rest must be reported as ignored instead of failing the package.
+applied = res.get("title_block") or {}
+ignored = res.get("ignored_title_keys")
+assert isinstance(ignored, list), res
+assert set(applied) | set(ignored) == {"title", "part_material"}, res
 assert res.get("bom") and res["bom"].get("rows") == 1, res
 exports = res.get("exports") or []
 assert len(exports) == 1 and exports[0]["format"] == "dxf", exports
@@ -37,7 +43,8 @@ assert os.path.getsize(exports[0]["path"]) > 0, exports
 
 page = doc.getObject("Package")
 tmpl = page.Template
-assert tmpl.EditableTexts.get("title") == "Native Bracket", dict(tmpl.EditableTexts)
+for key, value in applied.items():
+    assert tmpl.EditableTexts.get(key) == value, (key, value)
 # Three projected views plus the BOM spreadsheet view.
 assert len(page.Views) == 4, [v.Name for v in page.Views]
 
