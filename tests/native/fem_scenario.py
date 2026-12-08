@@ -28,7 +28,7 @@ try:
             assert [o.Name for o in doc.Objects] == before
 
     from femexamples.ccx_cantilever_faceload import setup
-    setup(doc, test_mode=True)  # bundled deterministic tetrahedral mesh
+    setup(doc)  # bundled deterministic tetrahedral mesh
     analysis = doc.Analysis
     solver = doc.CalculiXCcxTools
     force = doc.ConstraintForce
