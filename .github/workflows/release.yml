@@ -106,6 +106,34 @@ jobs:
           fi
           if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
             gh release edit "$GITHUB_REF_NAME" --notes-file "$notes"
-          else
-            gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" --notes-file "$notes"
+            exit 0
           fi
+          # A just-pushed tag may not be visible to the release API for a short
+          # window, and creating a release in that window silently falls back to
+          # an "untagged-<sha>" draft release (observed on the v0.8.6 re-tags:
+          # runs published ~30s after the tag push produced untagged drafts,
+          # while the run published ~2min after produced the real release).
+          # Wait for the tag ref to appear, create the release with an explicit
+          # target commit (the API creates the tag from it when missing), and
+          # verify the release really exists under the requested tag so a
+          # fallback fails the job loudly instead of passing silently.
+          for _ in $(seq 1 24); do
+            gh api "repos/${GITHUB_REPOSITORY}/git/ref/tags/${GITHUB_REF_NAME}" >/dev/null 2>&1 && break
+            sleep 5
+          done
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/releases" \
+            -f tag_name="$GITHUB_REF_NAME" \
+            -f target_commitish="$GITHUB_SHA" \
+            -f name="$GITHUB_REF_NAME" \
+            -f body="$(cat "$notes")" \
+            -F draft=false >/dev/null
+          published=""
+          for _ in $(seq 1 6); do
+            if gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then published=1; break; fi
+            sleep 5
+          done
+          if [ -z "$published" ]; then
+            echo "::error::Release $GITHUB_REF_NAME was not created under that tag. If an 'untagged-...' draft appeared, delete it and re-run this workflow."
+            exit 1
+          fi
+          echo "Release $GITHUB_REF_NAME published."
