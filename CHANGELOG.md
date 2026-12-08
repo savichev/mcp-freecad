@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.2] - 2026-12-08
+
+### Added
+
+- `dxf_to_solid`: import a DXF file and extrude its closed regions into `Part::Feature` solids — connected edges form contours, closed contours become faces, nested faces are subtracted as holes, and the result is extruded along +Z by `height` millimetres. The imported 2D edge objects are removed, open contours are skipped and counted in the reply.
+
+### Changed
+
+- RPC protocol version bumped to 14 (new `dxf_to_solid` method); the tool is blocked in restricted mode like the rest of the geometry-creating family.
+
 ## [0.8.1] - 2026-12-08
 
 ### Added
