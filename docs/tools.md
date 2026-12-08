@@ -41,6 +41,7 @@
 | `measure_distance` | Minimum distance between two object shapes, with closest points. |
 | `measure_angle` | Angle between two objects via face normals or edge tangents. |
 | `create_drawing_page` | Create a TechDraw drawing page with projected views of existing objects. |
+| `create_drawing_package` | Create a documented drawing package (standard views + title block + BOM + export). |
 | `export_drawing` | Export a TechDraw page to DXF, SVG or PDF on the FreeCAD machine. |
 | `add_drawing_dimension` | Add a dimension (distance/radius/diameter/angle) to a TechDraw view. |
 | `add_drawing_annotation` | Add note/label annotations to a TechDraw page (multi-line splits per line). |
@@ -154,6 +155,14 @@ the **FreeCAD machine**; the reply reports the absolute path and size. Relative
 paths anchor at the directory of the document's saved file; an unsaved document
 needs an absolute path. Omit `path` to write into a temporary file and get its
 path back.
+
+`create_drawing_package` composes the whole workflow in one call: a page with
+the standard projected views of `source_object` (front/top/right/isometric by
+default, placed proportionally to the template size), the template's editable
+title block filled from `title_block`, a bill of materials collected from the
+document's solids, and an export to the requested formats (PDF by default;
+DXF works headless, SVG/PDF need the GUI). On any failure the created objects
+are removed again.
 
 `add_drawing_dimension` adds a `TechDraw::DrawViewDimension` to a view. Name
 the view sub-elements to measure in `references` (for example

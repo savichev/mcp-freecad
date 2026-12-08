@@ -628,3 +628,184 @@ def add_bom(
         f"to '{page.Name}' via RPC.\n"
     )
     return result
+
+
+#: Standard view presets: name -> projection direction (viewed from that side).
+_VIEW_PRESETS = {
+    "front": (0.0, -1.0, 0.0),
+    "back": (0.0, 1.0, 0.0),
+    "top": (0.0, 0.0, 1.0),
+    "bottom": (0.0, 0.0, -1.0),
+    "right": (1.0, 0.0, 0.0),
+    "left": (-1.0, 0.0, 0.0),
+    "isometric": (0.57735, -0.57735, 0.57735),
+}
+
+#: Proportional view placement per preset (fractions of page width/height),
+#: so the layout works on any template paper size.
+_VIEW_PLACE = {
+    "front": (0.32, 0.42),
+    "back": (0.78, 0.42),
+    "top": (0.32, 0.75),
+    "bottom": (0.32, 0.15),
+    "right": (0.55, 0.42),
+    "left": (0.10, 0.42),
+    "isometric": (0.80, 0.75),
+}
+
+_DEFAULT_PACKAGE_VIEWS = ["front", "top", "right", "isometric"]
+
+
+def create_drawing_package(
+    doc: "FreeCAD.Document",
+    source_object: str,
+    page_name: str = "Package",
+    views: list[str] | None = None,
+    template: str | None = None,
+    title_block: dict[str, str] | None = None,
+    bom: bool = True,
+    export_formats: list[str] | None = None,
+    export_dir: str | None = None,
+) -> dict[str, Any]:
+    """Create a documented drawing package for one part in a single call.
+
+    Builds a TechDraw page with the standard projected views of
+    ``source_object`` (front/top/right/isometric by default), places them
+    proportionally to the template size, fills the template's editable title
+    block, adds a bill of materials collected from the document's solids and
+    exports the page to the requested formats (PDF by default). PDF/SVG
+    export needs the FreeCAD GUI; DXF works headless. On any failure after
+    the page is created, every object of the package is removed again.
+    """
+    requested = views if views is not None else _DEFAULT_PACKAGE_VIEWS
+    if not isinstance(requested, list) or not requested:
+        raise ValueError("views must be a non-empty list of preset names")
+    unknown_views = [v for v in requested if v not in _VIEW_PRESETS]
+    if unknown_views:
+        raise ValueError(
+            f"Unknown view presets: {', '.join(map(str, unknown_views))}; "
+            f"use one of: {', '.join(_VIEW_PRESETS)}"
+        )
+    formats = export_formats if export_formats is not None else ["pdf"]
+    if not isinstance(formats, list) or not formats:
+        raise ValueError("export_formats must be a non-empty list of formats")
+    normalized_formats = []
+    for fmt in formats:
+        if not isinstance(fmt, str) or fmt.lower() not in _EXPORT_FORMATS:
+            raise ValueError(
+                f"Unsupported format '{fmt}'; "
+                f"use one of: {', '.join(sorted(_EXPORT_FORMATS))}"
+            )
+        normalized_formats.append(fmt.lower())
+        if fmt.lower() != "dxf":
+            try:
+                import TechDrawGui  # noqa: F401
+            except ImportError as exc:
+                raise ValueError(
+                    f"{fmt.upper()} export needs the FreeCAD GUI (TechDrawGui is "
+                    f"not available in a console process); DXF export works "
+                    f"headless. ({exc})"
+                ) from exc
+    if title_block is not None and not isinstance(title_block, dict):
+        raise ValueError("title_block must be an object of key/value strings")
+    if export_dir is not None and (not isinstance(export_dir, str) or not export_dir):
+        raise ValueError("export_dir must be a non-empty string or null")
+
+    target = doc.getObject(source_object) if isinstance(source_object, str) and source_object else None
+    if target is None:
+        raise ValueError(f"Object '{source_object}' not found in document '{doc.Name}'.")
+    if getattr(target, "Shape", None) is None:
+        raise ValueError(
+            f"Object '{source_object}' ({target.TypeId}) has no Shape; "
+            "TechDraw projects shapes only"
+        )
+
+    page_result = create_page(doc, page_name, template, [
+        {"object_name": source_object, "direction": _VIEW_PRESETS[name],
+         "caption": str(name).upper()}
+        for name in requested
+    ])
+    page = doc.getObject(page_result["page_name"])
+    template_obj = page.Template
+    width_mm = float(template_obj.Width)
+    height_mm = float(template_obj.Height)
+
+    cleanup_names = [page_result["page_name"], *page_result["views"]]
+    try:
+        for name, view_name in zip(requested, page_result["views"]):
+            view = doc.getObject(view_name)
+            if view is None:
+                continue
+            fraction_x, fraction_y = _VIEW_PLACE[name]
+            view.X = fraction_x * width_mm
+            view.Y = fraction_y * height_mm
+
+        applied_title: dict[str, str] = {}
+        if title_block:
+            current = dict(template_obj.EditableTexts)
+            unknown_keys = [key for key in title_block if key not in current]
+            if unknown_keys:
+                raise ValueError(
+                    f"title_block has unknown keys: {', '.join(sorted(map(str, unknown_keys)))}; "
+                    f"available keys: {', '.join(sorted(current))}"
+                )
+            for key, value in title_block.items():
+                current[str(key)] = str(value)
+                applied_title[str(key)] = str(value)
+            template_obj.EditableTexts = current
+
+        doc.recompute()
+
+        bom_result = None
+        if bom:
+            bom_result = add_bom(doc, page_result["page_name"])
+            bom_view = doc.getObject(bom_result["bom_view_name"])
+            if bom_view is not None:
+                bom_view.X = 0.65 * width_mm
+                bom_view.Y = 0.15 * height_mm
+            doc.recompute()
+
+        exports = []
+        for fmt in normalized_formats:
+            path = None
+            if export_dir is not None:
+                path = os.path.join(export_dir, f"{page.Name}.{_EXPORT_FORMATS[fmt]}")
+            exports.append(export_page(page, fmt, path, doc))
+    except BaseException:
+        for name in cleanup_names:
+            obj = doc.getObject(name)
+            if obj is not None:
+                try:
+                    doc.removeObject(name)
+                except Exception:
+                    pass
+        if bom_result is not None:
+            for name in (bom_result.get("sheet_name"), bom_result.get("bom_view_name")):
+                obj = doc.getObject(name) if name else None
+                if obj is not None:
+                    try:
+                        doc.removeObject(name)
+                    except Exception:
+                        pass
+        doc.recompute()
+        raise
+
+    FreeCAD.Console.PrintMessage(
+        f"Drawing package '{page_result['page_name']}' created for "
+        f"'{source_object}' via RPC.\n"
+    )
+    return {
+        "success": True,
+        "mutation_outcome": "completed",
+        "page_name": page_result["page_name"],
+        "template": page_result["template"],
+        "source_object": target.Name,
+        "views": [
+            {"name": name, "object": target.Name, "direction": list(_VIEW_PRESETS[name])}
+            for name in requested
+        ],
+        "view_names": page_result["views"],
+        "title_block": applied_title,
+        "bom": bom_result,
+        "exports": exports,
+    }

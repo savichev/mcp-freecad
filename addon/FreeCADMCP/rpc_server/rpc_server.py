@@ -55,6 +55,7 @@ from rpc_server.drawings import (
     add_annotation as _add_drawing_annotation,
     add_section_view as _add_drawing_section_view,
     add_bom as _add_drawing_bom,
+    create_drawing_package as _create_drawing_package,
 )
 from rpc_server.solids import (
     boolean_operation as _boolean_operation,
@@ -956,6 +957,26 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def create_drawing_package(
+        self, doc_name: str, source_object: str, page_name: str = "Package",
+        views: list[Any] | None = None, template: str | None = None,
+        title_block: dict[str, Any] | None = None, bom: bool = True,
+        export_formats: list[Any] | None = None, export_dir: str | None = None,
+    ) -> dict[str, Any]:
+        """Create a documented drawing package (views + title block + BOM + export)."""
+        self._require_method("create_drawing_package")
+        res = self._dispatch_gui(
+            lambda: self._create_drawing_package_gui(
+                doc_name, source_object, page_name, views, template,
+                title_block, bom, export_formats, export_dir,
+            ),
+            timeout=120,
+            operation_name="create_drawing_package",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def import_file(self, doc_name: str, path: str) -> dict[str, Any]:
         """Import a STEP/IGES/BREP/STL/OBJ/3MF/PLY file into a document."""
         self._require_method("import_file")
@@ -1419,6 +1440,21 @@ class FreeCADRPC:
         except Exception as exc:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         return _create_drawing_page(doc, page_name, template, views)
+
+    def _create_drawing_package_gui(
+        self, doc_name: str, source_object: str, page_name: str,
+        views: list[Any] | None, template: str | None,
+        title_block: dict[str, Any] | None, bom: bool,
+        export_formats: list[Any] | None, export_dir: str | None,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        return _create_drawing_package(
+            doc, source_object, page_name, views, template,
+            title_block, bom, export_formats, export_dir,
+        )
 
     def _export_drawing_gui(
         self, doc_name: str, page_name: str, fmt: str, path: str | None,

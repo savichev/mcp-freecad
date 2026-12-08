@@ -39,6 +39,7 @@ from .operations import (
     create_array_operation,
     create_assembly_operation,
     create_body_operation,
+    create_drawing_package_operation,
     create_drawing_page_operation,
     create_document_operation,
     create_joint_operation,
@@ -128,6 +129,7 @@ _TOOL_TASK_CLASS = {
     "measure_distance": "measurements",
     "measure_angle": "measurements",
     "create_drawing_page": "techdraw",
+    "create_drawing_package": "techdraw",
     "export_drawing": "techdraw",
     "add_drawing_dimension": "techdraw",
     "add_drawing_annotation": "techdraw",
@@ -181,6 +183,8 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 14: DXF-to-solid extrusion creates geometry, blocked like
     # import_file.
     "dxf_to_solid",
+    # Protocol 15: the drawing package composes the drawing family.
+    "create_drawing_package",
     # Protocol 12 (node pool): node management and task submission are
     # owner-level operations (submit runs arbitrary code), hidden in restricted
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
@@ -1221,6 +1225,67 @@ def create_drawing_page(
         ```
     """
     return create_drawing_page_operation(get_freecad_connection(), doc_name, page_name, template, views)
+
+
+@tool
+def create_drawing_package(
+    ctx: Context,
+    doc_name: str,
+    source_object: str,
+    page_name: str = "Package",
+    views: list[str] | None = None,
+    template: str | None = None,
+    title_block: dict[str, str] | None = None,
+    bom: bool = True,
+    export_formats: list[str] | None = None,
+    export_dir: str | None = None,
+) -> list[TextContent]:
+    """Create a documented drawing package for one part in a single call.
+
+    Builds a TechDraw page with the standard projected views of
+    ``source_object`` (front/top/right/isometric by default), places them
+    proportionally to the template size, fills the template's editable title
+    block, adds a bill of materials collected from the document's solids and
+    exports the page to the requested formats (PDF by default).
+
+    ``views`` is a list of preset names: front, back, top, bottom, right,
+    left, isometric. ``title_block`` overrides template fields (e.g.
+    {"title": "Bracket", "part_material": "Al 6061"}); available keys depend
+    on the template and are listed in the error when an unknown key is
+    passed. The BOM is collected from the document's solid objects
+    (position/name/quantity/volume); pass ``bom=False`` to skip it.
+    ``export_formats`` accepts dxf/svg/pdf — PDF and SVG need the FreeCAD
+    GUI, DXF works headless. ``export_dir`` (optional) writes the exports as
+    ``<page>.<ext>`` into that directory; without it the exports go to
+    temporary files whose paths are reported.
+
+    Args:
+        doc_name: The name of the document with the part.
+        source_object: Name of the object to document (must have a Shape).
+        page_name: Requested name of the drawing page.
+        views: View presets to include (default front/top/right/isometric).
+        template: TechDraw template file name or absolute path; None for the default.
+        title_block: Template editable-text overrides (e.g. title, part_material).
+        bom: Whether to add a bill of materials (default True).
+        export_formats: Export formats, e.g. ["pdf"] or ["dxf", "svg"] (default ["pdf"]).
+        export_dir: Optional directory for the exported files.
+
+    Returns:
+        A message with the page name, template, view names, BOM row count and
+        the exported file paths.
+    """
+    return create_drawing_package_operation(
+        get_freecad_connection(),
+        doc_name,
+        source_object,
+        page_name,
+        views,
+        template,
+        title_block,
+        bom,
+        export_formats,
+        export_dir,
+    )
 
 
 @tool
