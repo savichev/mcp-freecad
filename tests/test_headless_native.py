@@ -218,3 +218,9 @@ def test_native_drawing_package() -> None:
     reply = _run_addon_scenario("drawing_package_scenario.py", 120)
     assert reply["success"], reply
     assert "NATIVE_DRAWING_PACKAGE_OK" in reply["output"], reply
+
+
+def test_native_cam_profile() -> None:
+    reply = _run_addon_scenario("cam_profile_scenario.py", 120)
+    assert reply["success"], reply
+    assert "NATIVE_CAM_PROFILE_OK" in reply["output"], reply

@@ -58,6 +58,9 @@ BLOCKED_METHODS = {
     # Protocol 14: DXF profiles are extruded into new geometry, blocked like
     # the rest of the geometry-creating family (import_file).
     "dxf_to_solid",
+    # Protocol 16: CAM operations run the Path kernel and create job/operation
+    # objects, blocked like the rest of the modelling family.
+    "cam_profile",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",

@@ -49,6 +49,7 @@
 | `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
 | `import_file` | Import STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY files into a document. |
 | `dxf_to_solid` | Import a DXF file and extrude its closed regions into solids. |
+| `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
 | `set_spreadsheet` | Write spreadsheet cells, values or `=` formulas. |
@@ -209,6 +210,14 @@ its `Shape.Edges`), each validated against the real edge count. `radius`
 for a variable fillet/chamfer. Edge references are topological: if the base
 shape changes later, the treated edges may move or the feature may fail to
 recompute -- the reply carries that warning.
+
+## CAM (G-code)
+
+`cam_profile` builds a Path job with a Profile operation on a solid, computes
+the toolpath with the FreeCAD CAM kernel and posts it to G-code through the
+named post processor ("fanuc" by default). The G-code file is written on the
+FreeCAD machine; the reply reports the toolpath segments and the file path.
+The CAM workbench ships with FreeCAD, so no extra dependency is needed.
 
 ## Part Design
 
