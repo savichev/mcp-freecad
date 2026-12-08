@@ -731,6 +731,9 @@ def create_drawing_package(
     height_mm = float(template_obj.Height)
 
     cleanup_names = [page_result["page_name"], *page_result["views"]]
+    # Bound before the try so the cleanup handler never hits an UnboundLocalError
+    # if the failure happens before the BOM step.
+    bom_result = None
     try:
         for name, view_name in zip(requested, page_result["views"]):
             view = doc.getObject(view_name)
@@ -756,7 +759,6 @@ def create_drawing_package(
 
         doc.recompute()
 
-        bom_result = None
         if bom:
             bom_result = add_bom(doc, page_result["page_name"])
             bom_view = doc.getObject(bom_result["bom_view_name"])
