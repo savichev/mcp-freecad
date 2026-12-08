@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.6] - 2026-12-08
+
+### Added
+
+- Practical batch of read-only model tools and file exports: `export_dxf` (document objects to a DXF file on the FreeCAD machine), `check_interference` (overlapping object pairs with shared volume and minimum distance), `export_bom` (the document's solids collected into a bill of materials and written as CSV) and `inspect_model` (read-only model report: objects, volumes, bounding boxes, validity, interference, drawing pages, FEM analyses).
+
+### Changed
+
+- RPC protocol version bumped to 18 (four new methods); the batch tools are scoped (read-only) like measurement — the DXF/BOM exports write files on the FreeCAD machine without touching the document.
+
 ## [0.8.5] - 2026-12-08
 
 ### Added
