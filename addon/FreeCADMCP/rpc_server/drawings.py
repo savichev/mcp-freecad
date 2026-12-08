@@ -744,17 +744,19 @@ def create_drawing_package(
             view.Y = fraction_y * height_mm
 
         applied_title: dict[str, str] = {}
+        ignored_title_keys: list[str] = []
         if title_block:
             current = dict(template_obj.EditableTexts)
-            unknown_keys = [key for key in title_block if key not in current]
-            if unknown_keys:
-                raise ValueError(
-                    f"title_block has unknown keys: {', '.join(sorted(map(str, unknown_keys)))}; "
-                    f"available keys: {', '.join(sorted(current))}"
-                )
+            # The default template's editable-text keys differ between
+            # FreeCAD versions (1.1.4 on Windows has no "title"/"part_material"
+            # on its default page), so unknown keys are ignored and reported
+            # instead of failing the whole package.
             for key, value in title_block.items():
-                current[str(key)] = str(value)
-                applied_title[str(key)] = str(value)
+                if str(key) in current:
+                    current[str(key)] = str(value)
+                    applied_title[str(key)] = str(value)
+                else:
+                    ignored_title_keys.append(str(key))
             template_obj.EditableTexts = current
 
         doc.recompute()
@@ -808,6 +810,7 @@ def create_drawing_package(
         ],
         "view_names": page_result["views"],
         "title_block": applied_title,
+        "ignored_title_keys": ignored_title_keys,
         "bom": bom_result,
         "exports": exports,
     }

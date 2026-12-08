@@ -1259,10 +1259,11 @@ def create_drawing_package(
 
     ``views`` is a list of preset names: front, back, top, bottom, right,
     left, isometric. ``title_block`` overrides template fields (e.g.
-    {"title": "Bracket", "part_material": "Al 6061"}); available keys depend
-    on the template and are listed in the error when an unknown key is
-    passed. The BOM is collected from the document's solid objects
-    (position/name/quantity/volume); pass ``bom=False`` to skip it.
+    {"title": "Bracket", "part_material": "Al 6061"}); the editable keys
+    depend on the template and vary between FreeCAD versions, so keys the
+    template does not have are ignored and reported in the reply instead of
+    failing the package. The BOM is collected from the document's solid
+    objects (position/name/quantity/volume); pass ``bom=False`` to skip it.
     ``export_formats`` accepts dxf/svg/pdf — PDF and SVG need the FreeCAD
     GUI, DXF works headless. ``export_dir`` (optional) writes the exports as
     ``<page>.<ext>`` into that directory; without it the exports go to

@@ -857,12 +857,16 @@ def create_drawing_package_operation(
             bom_text = (
                 f"BOM with {bom_info.get('rows', 0)} row(s)" if bom_info else "no BOM"
             )
+            ignored = res.get("ignored_title_keys") or []
+            ignored_text = (
+                f" ignored title keys: {', '.join(ignored)}" if ignored else ""
+            )
             return text_response(
                 f"Drawing package '{res['page_name']}' created for "
                 f"'{res.get('source_object', source_object)}' in document "
                 f"'{doc_name}' with template '{res['template']}'; "
                 f"views: {', '.join(res.get('view_names', []))}; {bom_text}; "
-                f"exports: {export_text}."
+                f"exports: {export_text}{ignored_text}."
             )
         return _failure(f"Failed to create drawing package: {res.get('error')}", res)
     except Exception as e:
