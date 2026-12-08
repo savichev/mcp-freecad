@@ -239,3 +239,27 @@ def test_native_fem_results_analysis() -> None:
     reply = run_headless(code, 180, COMMAND)
     assert reply["success"], reply
     assert "NATIVE_FEM_RESULTS_OK" in reply["output"], reply
+
+
+def test_native_export_dxf() -> None:
+    reply = _run_addon_scenario("export_dxf_scenario.py", 90)
+    assert reply["success"], reply
+    assert "NATIVE_EXPORT_DXF_OK" in reply["output"], reply
+
+
+def test_native_check_interference() -> None:
+    reply = _run_addon_scenario("check_interference_scenario.py", 90)
+    assert reply["success"], reply
+    assert "NATIVE_CHECK_INTERFERENCE_OK" in reply["output"], reply
+
+
+def test_native_export_bom() -> None:
+    reply = _run_addon_scenario("export_bom_scenario.py", 90)
+    assert reply["success"], reply
+    assert "NATIVE_EXPORT_BOM_OK" in reply["output"], reply
+
+
+def test_native_inspect_model() -> None:
+    reply = _run_addon_scenario("inspect_model_scenario.py", 90)
+    assert reply["success"], reply
+    assert "NATIVE_INSPECT_MODEL_OK" in reply["output"], reply

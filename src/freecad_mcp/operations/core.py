@@ -628,6 +628,108 @@ def dxf_to_solid_operation(
         return error_response(f"Failed to create solids from DXF: {str(e)}")
 
 
+def export_dxf_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    object_names: list[str],
+    path: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.export_dxf(doc_name, object_names, path)
+        if res.get("success"):
+            return json_response({
+                "summary": (
+                    f"DXF written to '{res['path']}' ({res['size']} bytes) "
+                    f"from {len(res.get('objects', []))} object(s)."
+                ),
+                **res,
+            })
+        return ErrorResponse(json_response({
+            "summary": f"DXF export failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to export DXF: {str(e)}")
+        return error_response(f"Failed to export DXF: {str(e)}")
+
+
+def check_interference_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    object_names: list[str],
+) -> ToolResponse:
+    try:
+        res = freecad.check_interference(doc_name, object_names)
+        if res.get("success"):
+            count = res.get("interfering_pairs", 0)
+            detail = "; ".join(
+                f"{' & '.join(pair['objects'])}: {pair.get('common_volume', 0.0):.2f} mm3"
+                for pair in res.get("findings", [])
+            )
+            summary = (
+                f"Checked {res.get('pairs_checked', 0)} pair(s): {count} interfering."
+                + (f" {detail}." if detail else "")
+            )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Interference check failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to check interference: {str(e)}")
+        return error_response(f"Failed to check interference: {str(e)}")
+
+
+def export_bom_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    path: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.export_bom(doc_name, path)
+        if res.get("success"):
+            csv_info = res.get("csv") or {}
+            return json_response({
+                "summary": (
+                    f"BOM with {res.get('rows', 0)} row(s) written to "
+                    f"'{csv_info.get('path', '?')}' ({csv_info.get('size', 0)} bytes)."
+                ),
+                **res,
+            })
+        return ErrorResponse(json_response({
+            "summary": f"BOM export failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to export BOM: {str(e)}")
+        return error_response(f"Failed to export BOM: {str(e)}")
+
+
+def inspect_model_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+) -> ToolResponse:
+    try:
+        res = freecad.inspect_model(doc_name)
+        if res.get("success"):
+            return json_response({
+                "summary": (
+                    f"Document '{res.get('document')}': {res.get('object_count')} object(s), "
+                    f"{len(res.get('interference', []))} interfering pair(s), "
+                    f"{len(res.get('drawing_pages', []))} drawing page(s), "
+                    f"{len(res.get('fem_analyses', []))} FEM analysis."
+                ),
+                **res,
+            })
+        return ErrorResponse(json_response({
+            "summary": f"Model inspection failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to inspect model: {str(e)}")
+        return error_response(f"Failed to inspect model: {str(e)}")
+
+
 def reload_document_operation(
     freecad: FreeCADConnection,
     doc_name: str,

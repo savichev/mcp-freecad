@@ -192,3 +192,31 @@ def export_from(doc: Any, obj_names: list[str], path: str, fmt: str | None = Non
         "objects": list(obj_names),
         "mutation_outcome": "completed",
     }
+
+
+def export_dxf(doc: Any, obj_names: list[str], path: str | None) -> dict[str, Any]:
+    """Export document objects to a DXF file via FreeCAD's bundled exporter.
+
+    Accepts Draft geometry and Part shapes (wires and edges become DXF
+    entities); groups contribute their contents. ``path`` follows the usual
+    rules: absolute, document-relative, or omitted for a temporary file whose
+    path is reported back.
+    """
+    from rpc_server.drawings import resolve_export_path
+
+    if not isinstance(obj_names, list) or not obj_names:
+        raise ValueError("object_names must be a non-empty list of object names")
+    objects = _shape_objects(doc, obj_names)
+    target = resolve_export_path(path, doc, ".dxf")
+    import importDXF
+    importDXF.export(objects, target)
+    size = os.path.getsize(target)
+    if size == 0:
+        raise ValueError(f"DXF export produced an empty file at {target}")
+    return {
+        "success": True,
+        "objects": [obj.Name for obj in objects],
+        "path": target,
+        "size": size,
+        "mutation_outcome": "completed",
+    }

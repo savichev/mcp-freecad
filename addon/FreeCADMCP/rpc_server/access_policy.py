@@ -83,6 +83,9 @@ SCOPED_METHODS = {
     # Protocol 17: FEM result analysis only reads a solved analysis (the
     # optional CSV export does not touch the document), scoped like measurement.
     "fem_results",
+    # Protocol 18: the practical batch reads the model and writes export files
+    # (DXF/BOM) without touching the document, scoped like measurement.
+    "export_dxf", "check_interference", "export_bom", "inspect_model",
 }
 
 

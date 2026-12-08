@@ -202,3 +202,69 @@ def measure_angle(
         "object1": {"name": object1, "reference": ref1, "direction": _point_list(vec1)},
         "object2": {"name": object2, "reference": ref2, "direction": _point_list(vec2)},
     }
+
+
+def check_interference(doc: Any, object_names: list[str]) -> dict[str, Any]:
+    """Report overlapping object pairs with shared volume and minimum distance.
+
+    Read-only; compares every pair of the named objects (at least two) and
+    returns only the pairs whose shapes actually overlap, each with its common
+    volume and the closest distance between them.
+    """
+    if not isinstance(object_names, list) or len(object_names) < 2:
+        raise ValueError("object_names must list at least two objects to compare")
+    entries = [(name, _resolve_shape(doc, name)) for name in object_names]
+    findings = interference_pairs(entries)
+    return {
+        "success": True,
+        "objects": list(object_names),
+        "pairs_checked": len(object_names) * (len(object_names) - 1) // 2,
+        "interfering_pairs": len(findings),
+        "findings": findings,
+    }
+
+
+def inspect_model(doc: Any) -> dict[str, Any]:
+    """Read-only model report: objects, volumes, bounding boxes, validity.
+
+    Lists every object with its type and, for shapes, the volume, bounding box
+    and validity flag; runs the pairwise interference check over the document's
+    solids; and reports the drawing pages and FEM analyses the document
+    contains. Does not modify the document.
+    """
+    objects: list[dict[str, Any]] = []
+    solid_entries: list[tuple[str, Any]] = []
+    for obj in doc.Objects:
+        entry: dict[str, Any] = {"name": obj.Name, "type": obj.TypeId}
+        label = getattr(obj, "Label", None)
+        if label and label != obj.Name:
+            entry["label"] = label
+        shape = getattr(obj, "Shape", None)
+        if shape is not None and not shape.isNull():
+            try:
+                entry["volume_mm3"] = round(float(shape.Volume), 3)
+                box = shape.BoundBox
+                entry["bounding_box"] = {
+                    "min": [round(box.XMin, 3), round(box.YMin, 3), round(box.ZMin, 3)],
+                    "max": [round(box.XMax, 3), round(box.YMax, 3), round(box.ZMax, 3)],
+                }
+                entry["valid"] = bool(shape.isValid())
+            except Exception:
+                pass
+            if getattr(shape, "Solids", None):
+                solid_entries.append((obj.Name, shape))
+        objects.append(entry)
+    interference = interference_pairs(solid_entries) if len(solid_entries) >= 2 else []
+    return {
+        "success": True,
+        "document": doc.Name,
+        "file": getattr(doc, "FileName", "") or None,
+        "object_count": len(doc.Objects),
+        "objects": objects,
+        "interference": interference,
+        "drawing_pages": [obj.Name for obj in doc.Objects
+                          if obj.TypeId == "TechDraw::DrawPage"],
+        "fem_analyses": [obj.Name for obj in doc.Objects
+                         if getattr(obj, "TypeId", "") in
+                         ("Fem::FemAnalysis", "Fem::FemAnalysisPython")],
+    }

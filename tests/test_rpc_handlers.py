@@ -69,6 +69,7 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
                 add_section_view=lambda *_args: None,
                 add_bom=lambda *_args: None,
                 create_drawing_package=lambda *_args: None,
+                export_bom=lambda *_args: None,
             ),
             "solids": types.SimpleNamespace(
                 boolean_operation=lambda *_args: None,
@@ -86,12 +87,15 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
             "file_transfer": types.SimpleNamespace(
                 import_into=lambda *_args: None,
                 export_from=lambda *_args: None,
+                export_dxf=lambda *_args: None,
             ),
             "measurements": types.SimpleNamespace(
                 shape_report=lambda _shape: {},
                 interference_pairs=lambda _entries: [],
                 measure_distance=lambda *_args: None,
                 measure_angle=lambda *_args: None,
+                check_interference=lambda *_args: None,
+                inspect_model=lambda *_args: None,
             ),
             "part_design": types.SimpleNamespace(
                 create_body=lambda *_args: None,
