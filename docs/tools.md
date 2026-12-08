@@ -63,6 +63,7 @@
 | `get_parts_list` | List parts in the [FreeCAD parts library](https://github.com/FreeCAD/FreeCAD-library). |
 | `run_fem_analysis` | Run CalculiX on an existing analysis and return summary results. |
 | `fem_mesh` | Generate a Gmsh mesh of a solid as `Fem::FemMeshGmsh`, optionally joining an analysis. |
+| `fem_results` | Analyse the results of a solved FEM analysis (read-only): statistics, safety factor, optional CSV export. |
 
 See [code execution](execution.md) for execution modes, shared script state,
 background job tracking, and timeout handling.
@@ -115,6 +116,13 @@ elements) and stores the result as `Fem::FemMeshGmsh`. When `analysis_name` is
 given, the mesh joins that `Fem::FemAnalysis` container, ready for
 `run_fem_analysis`. The FreeCAD machine needs the Gmsh binary (FEM preferences
 or PATH); the reply reports the node and element counts.
+
+`fem_results` analyses a solved analysis (read-only): von Mises max/min/mean
+and the p50/p90/p99 percentiles, the node and its position at the maximum
+stress, displacement statistics and the safety factor against `yield_strength`
+(MPa) when given. `csv_path` optionally exports the per-node table (node id,
+von Mises MPa, displacement mm) on the FreeCAD machine. Run
+`run_fem_analysis` first; the analysis is not modified.
 
 The reply includes `solver_object`, the new `result_objects`, and
 `applied_loads` (forces in N with faces and direction, pressures in MPa, fixed

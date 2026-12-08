@@ -80,6 +80,9 @@ SCOPED_METHODS = {
     "measure_distance", "measure_angle",
     # Protocol 13: the assembly joint inventory is read-only, like find_objects.
     "list_joints",
+    # Protocol 17: FEM result analysis only reads a solved analysis (the
+    # optional CSV export does not touch the document), scoped like measurement.
+    "fem_results",
 }
 
 

@@ -38,4 +38,6 @@ __version__ = _read_version()
 # package: standard views + title block + BOM + export).
 # Protocol 16 adds the cam_profile method (CAM profile operation posted to
 # G-code through the Path kernel).
-PROTOCOL_VERSION = 16
+# Protocol 17 adds the fem_results method (read-only analysis of a solved
+# FEM analysis: statistics, safety factor, optional CSV export).
+PROTOCOL_VERSION = 17

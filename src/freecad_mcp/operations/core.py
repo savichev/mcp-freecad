@@ -458,6 +458,38 @@ def fem_mesh_operation(
         return error_response(f"Failed to generate FEM mesh: {str(e)}")
 
 
+def fem_results_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    analysis_name: str,
+    yield_strength: float | None = None,
+    csv_path: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.fem_results(doc_name, analysis_name, yield_strength, csv_path)
+        if res.get("success"):
+            vm = res.get("von_mises_MPa") or {}
+            displacement = res.get("displacement_mm") or {}
+            summary = (
+                f"FEM results of '{res.get('analysis')}': max von Mises "
+                f"{vm.get('max', 0.0):.2f} MPa (p99 {vm.get('p99', 0.0):.2f}), "
+                f"max displacement {displacement.get('max', 0.0):.3f} mm, "
+                f"{res.get('node_count')} nodes."
+            )
+            if res.get("safety_factor") is not None:
+                summary += f" Safety factor {res['safety_factor']:.2f}."
+            if res.get("csv"):
+                summary += f" CSV: {res['csv']['path']}."
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"FEM result analysis failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to analyse FEM results: {str(e)}")
+        return error_response(f"Failed to analyse FEM results: {str(e)}")
+
+
 def create_joint_operation(
     freecad: FreeCADConnection,
     only_text_feedback: bool,
