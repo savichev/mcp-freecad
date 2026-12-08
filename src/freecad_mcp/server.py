@@ -50,6 +50,7 @@ from .operations import (
     create_revolution_operation,
     create_sketch_operation,
     delete_object_operation,
+    dxf_to_solid_operation,
     edit_object_operation,
     execute_code_async_operation,
     execute_code_headless_operation,
@@ -177,6 +178,9 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 13: assembly joints are solver-driven modelling; the joint
     # inventory (list_joints) stays visible as read-only diagnostics.
     "create_joint", "ground_component", "solve_assembly",
+    # Protocol 14: DXF-to-solid extrusion creates geometry, blocked like
+    # import_file.
+    "dxf_to_solid",
     # Protocol 12 (node pool): node management and task submission are
     # owner-level operations (submit runs arbitrary code), hidden in restricted
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
@@ -2649,6 +2653,48 @@ def list_joints(
         get_freecad_connection(),
         doc_name,
         assembly_name,
+    )
+
+
+@tool
+def dxf_to_solid(
+    ctx: Context,
+    doc_name: str,
+    path: str,
+    name: str = "DxfSolid",
+    height: float = 10.0,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Import a DXF file and extrude its closed regions into solids.
+
+    The DXF is read with FreeCAD's bundled C++ reader (no ezdxf needed).
+    Connected edges form contours; closed contours become faces, faces nested
+    inside bigger ones are subtracted as holes (a circle inside a rectangle
+    becomes a through-hole), and the faces are extruded along +Z by ``height``
+    millimetres into Part::Feature solids named ``name_001``, ``name_002``, ...
+    Open contours are skipped and counted in the reply. The imported 2D edge
+    objects are removed, so the document keeps only the solids. A missing
+    document is created.
+
+    Args:
+        doc_name: Name of the FreeCAD document (created when missing).
+        path: Path to the .dxf file on the FreeCAD machine.
+        name: Prefix for the created solid objects.
+        height: Extrusion height in millimetres along +Z (default 10.0).
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
+    """
+    return dxf_to_solid_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        path,
+        name,
+        height,
+        include_screenshot,
+        view_name,
     )
 
 

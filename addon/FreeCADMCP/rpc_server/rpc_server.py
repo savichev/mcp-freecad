@@ -23,6 +23,7 @@ from rpc_server.assembly_joints import (
     list_joints as _list_joints,
     solve_assembly as _solve_assembly,
 )
+from rpc_server.dxf_solid import dxf_to_solid as _dxf_to_solid
 from rpc_server.gui_dispatch import (
     cleanup_waker,
     dispatch_to_gui,
@@ -458,6 +459,18 @@ class FreeCADRPC:
             return res
         return {"success": False, "error": str(res)}
 
+    def dxf_to_solid(self, doc_name: str, path: str, name: str = "DxfSolid",
+                     height: float = 10.0) -> dict[str, Any]:
+        """Import a DXF profile and extrude its closed regions into solids."""
+        self._require_method("dxf_to_solid")
+        res = self._dispatch_gui(
+            lambda: self._dxf_to_solid_gui(doc_name, path, name, height),
+            operation_name="dxf_to_solid",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
     def execute_code_async(self, code: str) -> dict[str, Any]:
         """Start code execution in a background thread and return immediately.
 
@@ -821,6 +834,9 @@ class FreeCADRPC:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         self._policy.require_document(doc)
         return _list_joints(doc_name, assembly_name)
+
+    def _dxf_to_solid_gui(self, doc_name: str, path: str, name: str, height: float):
+        return _dxf_to_solid(doc_name, path, name, height)
 
     def _delete_object_gui(self, doc_name: str, obj_name: str):
         if self._policy.restricted:

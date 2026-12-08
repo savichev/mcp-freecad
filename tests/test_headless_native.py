@@ -206,3 +206,9 @@ def test_native_fem_mesh() -> None:
     reply = _run_addon_scenario("fem_mesh_scenario.py", 120)
     assert reply["success"], reply
     assert "NATIVE_FEM_MESH_OK" in reply["output"], reply
+
+
+def test_native_dxf_solid() -> None:
+    reply = _run_addon_scenario("dxf_solid_scenario.py", 90)
+    assert reply["success"], reply
+    assert "NATIVE_DXF_SOLID_OK" in reply["output"], reply
