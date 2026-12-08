@@ -101,55 +101,55 @@ def cam_profile(
         stage = "export path"
         target_path = resolve_export_path(path, doc, ".nc")
 
-        # The Path kernel creates through FreeCAD.ActiveDocument, so make our
-        # document active for the build and restore the previous one after.
+        # Build directly on the target document. The Path kernel's Create
+        # helpers go through FreeCAD.ActiveDocument; switching the GUI's
+        # active document mid-dispatch can deadlock the event loop, so the
+        # objects are constructed here exactly as Create does it.
         stage = "job creation"
-        previous_active = FreeCAD.ActiveDocument
-        job = None
-        operation = None
-        try:
-            FreeCAD.setActiveDocument(doc.Name)
-            job = PathJob.Create(f"{name}_Job", [target])
-            created.append(job.Name)
-            operation = ProfileOp.Create(f"{name}_Op", parentJob=job)
-            created.append(operation.Name)
-            operation.Base = target
-            operation.OpToolDiameter = float(tool_diameter)
-            if final_depth is not None:
-                operation.FinalDepth = float(final_depth)
-            if stepover is not None:
-                operation.Stepover = float(stepover)
-            if stepdown is not None:
-                operation.Stepdown = float(stepdown)
+        job = doc.addObject("Path::FeaturePython", f"{name}_Job")
+        job.addExtension("App::GroupExtensionPython")
+        job.Proxy = PathJob.ObjectJob(job, [target])
+        created.append(job.Name)
+        # RPC post-processing has no user to answer GUI dialogs: script post
+        # processors (fanuc, dynapath, estlcam) open a modal G-code editor in
+        # the GUI unless --no-show-editor is passed via the job's arguments.
+        existing_args = str(getattr(job, "PostProcessorArgs", "") or "")
+        if "--no-show-editor" not in existing_args:
+            job.PostProcessorArgs = f"{existing_args} --no-show-editor".strip()
+        operation = doc.addObject("Path::FeaturePython", f"{name}_Op")
+        operation.Proxy = ProfileOp.ObjectProfile(operation, operation.Name, job)
+        created.append(operation.Name)
+        operation.Base = target
+        operation.OpToolDiameter = float(tool_diameter)
+        if final_depth is not None:
+            operation.FinalDepth = float(final_depth)
+        if stepover is not None:
+            operation.Stepover = float(stepover)
+        if stepdown is not None:
+            operation.Stepdown = float(stepdown)
 
-            stage = "toolpath computation"
-            doc.recompute()
-            toolpath = getattr(operation, "Path", None)
-            segments = int(getattr(toolpath, "Size", 0) or 0)
-            if segments <= 0:
-                return {"success": False, "mutation_outcome": "partial_or_unknown",
-                        "error": "The CAM kernel produced an empty toolpath; "
-                                 "check the target shape and the cutting parameters."}
+        stage = "toolpath computation"
+        doc.recompute()
+        toolpath = getattr(operation, "Path", None)
+        segments = int(getattr(toolpath, "Size", 0) or 0)
+        if segments <= 0:
+            return {"success": False, "mutation_outcome": "partial_or_unknown",
+                    "error": "The CAM kernel produced an empty toolpath; "
+                             "check the target shape and the cutting parameters."}
 
-            stage = "post processing"
-            processor = Processor.PostProcessorFactory.get_post_processor(
-                job, postprocessor,
-            )
-            if processor is None:
-                return {"success": False, "mutation_outcome": "partial_or_unknown",
-                        "error": f"Post processor '{postprocessor}' not found; "
-                                 "check the post processor name."}
-            sections = processor.export()
-            if not sections:
-                return {"success": False, "mutation_outcome": "partial_or_unknown",
-                        "error": "The post processor returned no G-code."}
-            size = _write_gcode(sections, target_path)
-        finally:
-            if previous_active is not None and previous_active.Name != doc.Name:
-                try:
-                    FreeCAD.setActiveDocument(previous_active.Name)
-                except Exception:
-                    pass
+        stage = "post processing"
+        processor = Processor.PostProcessorFactory.get_post_processor(
+            job, postprocessor,
+        )
+        if processor is None:
+            return {"success": False, "mutation_outcome": "partial_or_unknown",
+                    "error": f"Post processor '{postprocessor}' not found; "
+                             "check the post processor name."}
+        sections = processor.export()
+        if not sections:
+            return {"success": False, "mutation_outcome": "partial_or_unknown",
+                    "error": "The post processor returned no G-code."}
+        size = _write_gcode(sections, target_path)
 
         toolpath_length = getattr(toolpath, "Length", None)
         FreeCAD.Console.PrintMessage(
