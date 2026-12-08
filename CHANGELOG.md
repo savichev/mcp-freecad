@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.3] - 2026-12-08
+
+### Added
+
+- `create_drawing_package`: create a documented drawing package for a part in a single call — standard projected views (front/top/right/isometric) placed proportionally to the template size, the template's editable title block, a bill of materials collected from the document's solids, and an export to PDF/DXF/SVG. Any failure removes the created objects again.
+
+### Changed
+
+- RPC protocol version bumped to 15 (new `create_drawing_package` method); the tool is blocked in restricted mode like the rest of the drawing family.
+
 ## [0.8.2] - 2026-12-08
 
 ### Added
