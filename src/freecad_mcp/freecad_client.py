@@ -516,3 +516,15 @@ class FreeCADConnection:
             raise PermissionError("RESTRICTED_MODE: DXF solid creation is disabled")
         with self._make_proxy(self._timeout) as proxy:
             return proxy.dxf_to_solid(doc_name, path, name, height)
+
+    def cam_profile(self, doc_name: str, target_name: str, name: str = "CamProfile",
+                    tool_diameter: float = 6.0, final_depth: float | None = None,
+                    stepover: float | None = None, stepdown: float | None = None,
+                    postprocessor: str = "fanuc", path: str | None = None) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: CAM operations are disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.cam_profile(
+                doc_name, target_name, name, tool_diameter, final_depth,
+                stepover, stepdown, postprocessor, path,
+            )

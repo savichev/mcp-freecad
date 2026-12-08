@@ -1106,6 +1106,43 @@ def set_placement_operation(
         return error_response(f"Failed to set placement: {str(e)}")
 
 
+def cam_profile_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    target_object: str,
+    name: str = "CamProfile",
+    tool_diameter: float = 6.0,
+    final_depth: float | None = None,
+    stepover: float | None = None,
+    stepdown: float | None = None,
+    postprocessor: str = "fanuc",
+    path: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.cam_profile(
+            doc_name, target_object, name, tool_diameter, final_depth,
+            stepover, stepdown, postprocessor, path,
+        )
+        if res.get("success"):
+            gcode = res.get("gcode") or {}
+            toolpath = res.get("toolpath") or {}
+            summary = (
+                f"CAM profile '{res.get('operation')}' generated G-code "
+                f"({toolpath.get('segments', 0)} toolpath segments, "
+                f"{gcode.get('size', 0)} bytes) at '{gcode.get('path', '?')}' "
+                f"via post processor '{res.get('postprocessor')}'."
+            )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"CAM profile failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to generate CAM G-code: {str(e)}")
+        return error_response(f"Failed to generate CAM G-code: {str(e)}")
+
+
 def boolean_operation_operation(
     freecad: FreeCADConnection,
     only_text_feedback: bool,

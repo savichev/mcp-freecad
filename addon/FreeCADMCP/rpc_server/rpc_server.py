@@ -24,6 +24,7 @@ from rpc_server.assembly_joints import (
     solve_assembly as _solve_assembly,
 )
 from rpc_server.dxf_solid import dxf_to_solid as _dxf_to_solid
+from rpc_server.cam import cam_profile as _cam_profile
 from rpc_server.gui_dispatch import (
     cleanup_waker,
     dispatch_to_gui,
@@ -472,6 +473,24 @@ class FreeCADRPC:
             return res
         return {"success": False, "error": str(res)}
 
+    def cam_profile(self, doc_name: str, target_name: str, name: str = "CamProfile",
+                    tool_diameter: float = 6.0, final_depth: float | None = None,
+                    stepover: float | None = None, stepdown: float | None = None,
+                    postprocessor: str = "fanuc", path: str | None = None) -> dict[str, Any]:
+        """Create a CAM profile operation on a solid and post it to G-code."""
+        self._require_method("cam_profile")
+        res = self._dispatch_gui(
+            lambda: self._cam_profile_gui(
+                doc_name, target_name, name, tool_diameter, final_depth,
+                stepover, stepdown, postprocessor, path,
+            ),
+            timeout=120,
+            operation_name="cam_profile",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
     def execute_code_async(self, code: str) -> dict[str, Any]:
         """Start code execution in a background thread and return immediately.
 
@@ -838,6 +857,13 @@ class FreeCADRPC:
 
     def _dxf_to_solid_gui(self, doc_name: str, path: str, name: str, height: float):
         return _dxf_to_solid(doc_name, path, name, height)
+
+    def _cam_profile_gui(self, doc_name: str, target_name: str, name: str,
+                         tool_diameter: float, final_depth: float | None,
+                         stepover: float | None, stepdown: float | None,
+                         postprocessor: str, path: str | None):
+        return _cam_profile(doc_name, target_name, name, tool_diameter,
+                            final_depth, stepover, stepdown, postprocessor, path)
 
     def _delete_object_gui(self, doc_name: str, obj_name: str):
         if self._policy.restricted:

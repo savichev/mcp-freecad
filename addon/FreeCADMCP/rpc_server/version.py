@@ -36,4 +36,6 @@ __version__ = _read_version()
 # Protocol 14 adds the dxf_to_solid method (DXF profiles extruded into solids).
 # Protocol 15 adds the create_drawing_package method (documented drawing
 # package: standard views + title block + BOM + export).
-PROTOCOL_VERSION = 15
+# Protocol 16 adds the cam_profile method (CAM profile operation posted to
+# G-code through the Path kernel).
+PROTOCOL_VERSION = 16

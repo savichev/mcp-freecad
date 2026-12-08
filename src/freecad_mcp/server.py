@@ -34,6 +34,7 @@ from .operations import (
     add_drawing_dimension_operation,
     add_drawing_section_operation,
     boolean_operation_operation,
+    cam_profile_operation,
     chamfer_operation,
     close_document_operation,
     create_array_operation,
@@ -185,6 +186,9 @@ RESTRICTED_TOOLS = frozenset({
     "dxf_to_solid",
     # Protocol 15: the drawing package composes the drawing family.
     "create_drawing_package",
+    # Protocol 16: CAM operations run the Path kernel and create documents
+    # objects, blocked like the rest of the modelling family.
+    "cam_profile",
     # Protocol 12 (node pool): node management and task submission are
     # owner-level operations (submit runs arbitrary code), hidden in restricted
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
@@ -2760,6 +2764,60 @@ def dxf_to_solid(
         height,
         include_screenshot,
         view_name,
+    )
+
+
+@tool
+def cam_profile(
+    ctx: Context,
+    doc_name: str,
+    target_object: str,
+    name: str = "CamProfile",
+    tool_diameter: float = 6.0,
+    final_depth: float | None = None,
+    stepover: float | None = None,
+    stepdown: float | None = None,
+    postprocessor: str = "fanuc",
+    path: str | None = None,
+) -> list[TextContent]:
+    """Create a CAM profile (perimeter) operation on a solid and post it to G-code.
+
+    A Path job with a Profile operation is built on ``target_object`` (a
+    solid with a Shape), computed with the FreeCAD CAM kernel and post
+    processed through the named post processor (``<name>_post.py`` from the
+    CAM post processor paths; "fanuc" by default). The G-code file is written
+    on the FreeCAD machine: an absolute or document-relative ``path``, or a
+    temporary file when omitted (its path is reported back).
+
+    ``final_depth`` is an absolute Z depth in the document coordinate system;
+    omitted keeps the operation default (a through cut derived from the
+    stock). ``stepover``/``stepdown`` are optional toolpath increments in
+    millimetres. The reply reports the toolpath segment count and length and
+    the G-code file path and size.
+
+    Args:
+        doc_name: Name of the FreeCAD document with the part.
+        target_object: Object whose shape is profiled (must be a solid).
+        name: Prefix for the created job and operation.
+        tool_diameter: Tool diameter in millimetres (default 6.0).
+        final_depth: Absolute Z cutting depth; None keeps the default through cut.
+        stepover: Optional radial toolpath increment in mm.
+        stepdown: Optional axial toolpath increment in mm.
+        postprocessor: Post processor name (default "fanuc").
+        path: Output G-code file path; None writes a temporary file.
+    """
+    return cam_profile_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        target_object,
+        name,
+        tool_diameter,
+        final_depth,
+        stepover,
+        stepdown,
+        postprocessor,
+        path,
     )
 
 
