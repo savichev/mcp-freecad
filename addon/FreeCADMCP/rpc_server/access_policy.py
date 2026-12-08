@@ -33,7 +33,7 @@ BLOCKED_METHODS = {
     "reload_document", "insert_part_from_library", "get_parts_list", "get_async_status",
     # Filesystem access and advanced parametric tooling stay out of restricted mode.
     "import_file", "export_objects", "save_document_as",
-    "create_drawing_page", "export_drawing",
+    "create_drawing_page", "create_drawing_package", "export_drawing",
     "get_spreadsheet", "set_spreadsheet", "set_expression",
     # Draft arrays create Part::FeaturePython objects (with a Proxy), which the
     # restricted-mode primitive-only invariant does not allow downstream.

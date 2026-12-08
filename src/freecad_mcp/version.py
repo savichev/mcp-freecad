@@ -25,7 +25,9 @@ from typing import Any
 # the fem_mesh method and the assembly joint methods (create_joint,
 # ground_component, solve_assembly, list_joints).
 # Protocol 14 adds the dxf_to_solid method (DXF profiles extruded into solids).
-PROTOCOL_VERSION = 14
+# Protocol 15 adds the create_drawing_package method (documented drawing
+# package: standard views + title block + BOM + export).
+PROTOCOL_VERSION = 15
 
 try:
     __version__ = version("freecad-mcp")

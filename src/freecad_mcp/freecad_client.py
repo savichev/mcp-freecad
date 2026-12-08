@@ -198,6 +198,17 @@ class FreeCADConnection:
     ) -> dict[str, Any]:
         return self._call("create_drawing_page", doc_name, page_name, template, views)
 
+    def create_drawing_package(
+        self, doc_name: str, source_object: str, page_name: str = "Package",
+        views: list[str] | None = None, template: str | None = None,
+        title_block: dict[str, str] | None = None, bom: bool = True,
+        export_formats: list[str] | None = None, export_dir: str | None = None,
+    ) -> dict[str, Any]:
+        return self._call(
+            "create_drawing_package", doc_name, source_object, page_name,
+            views, template, title_block, bom, export_formats, export_dir,
+        )
+
     def export_drawing(
         self, doc_name: str, page_name: str, fmt: str, path: str | None = None,
     ) -> dict[str, Any]:

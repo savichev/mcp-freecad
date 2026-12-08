@@ -212,3 +212,9 @@ def test_native_dxf_solid() -> None:
     reply = _run_addon_scenario("dxf_solid_scenario.py", 90)
     assert reply["success"], reply
     assert "NATIVE_DXF_SOLID_OK" in reply["output"], reply
+
+
+def test_native_drawing_package() -> None:
+    reply = _run_addon_scenario("drawing_package_scenario.py", 120)
+    assert reply["success"], reply
+    assert "NATIVE_DRAWING_PACKAGE_OK" in reply["output"], reply

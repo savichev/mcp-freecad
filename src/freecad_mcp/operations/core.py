@@ -695,6 +695,47 @@ def create_drawing_page_operation(
         return error_response(f"Failed to create drawing page: {str(e)}")
 
 
+def create_drawing_package_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    source_object: str,
+    page_name: str,
+    views: list[str] | None,
+    template: str | None,
+    title_block: dict[str, str] | None,
+    bom: bool,
+    export_formats: list[str] | None,
+    export_dir: str | None,
+) -> ToolResponse:
+    try:
+        res = freecad.create_drawing_package(
+            doc_name, source_object, page_name, views, template,
+            title_block, bom, export_formats, export_dir,
+        )
+        if res.get("success"):
+            exports = res.get("exports") or []
+            export_text = ", ".join(
+                f"{item.get('format', '?').upper()} {item.get('path', '?')} "
+                f"({item.get('size', 0)} bytes)"
+                for item in exports
+            ) or "none"
+            bom_info = res.get("bom") or {}
+            bom_text = (
+                f"BOM with {bom_info.get('rows', 0)} row(s)" if bom_info else "no BOM"
+            )
+            return text_response(
+                f"Drawing package '{res['page_name']}' created for "
+                f"'{res.get('source_object', source_object)}' in document "
+                f"'{doc_name}' with template '{res['template']}'; "
+                f"views: {', '.join(res.get('view_names', []))}; {bom_text}; "
+                f"exports: {export_text}."
+            )
+        return _failure(f"Failed to create drawing package: {res.get('error')}", res)
+    except Exception as e:
+        logger.error(f"Failed to create drawing package: {str(e)}")
+        return error_response(f"Failed to create drawing package: {str(e)}")
+
+
 def export_drawing_operation(
     freecad: FreeCADConnection,
     doc_name: str,

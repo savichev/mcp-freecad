@@ -68,6 +68,7 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
                 add_annotation=lambda *_args: None,
                 add_section_view=lambda *_args: None,
                 add_bom=lambda *_args: None,
+                create_drawing_package=lambda *_args: None,
             ),
             "solids": types.SimpleNamespace(
                 boolean_operation=lambda *_args: None,
