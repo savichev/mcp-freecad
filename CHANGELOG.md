@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.5] - 2026-12-08
+
+### Added
+
+- `fem_results`: analyse the results of a solved FEM analysis (read-only) — von Mises max/min/mean with the p50/p90/p99 percentiles, the node and its position at the maximum stress, displacement statistics, the principal stress maximum and the safety factor against a yield strength; `csv_path` optionally exports the per-node table on the FreeCAD machine.
+
+### Changed
+
+- RPC protocol version bumped to 17 (new `fem_results` method); the tool is scoped (read-only) like measurement.
+
 ## [0.8.4] - 2026-12-08
 
 ### Added
