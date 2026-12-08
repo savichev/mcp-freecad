@@ -9,6 +9,7 @@ formats (STL/OBJ/3MF/PLY) carry triangulated geometry.
 
 from __future__ import annotations
 
+import contextlib
 import os
 from typing import Any
 
@@ -72,6 +73,27 @@ def _resolve_export(path: str, fmt: str | None) -> tuple[str, str]:
     )
 
 
+@contextlib.contextmanager
+def suppress_dxf_dialog():
+    """Temporarily silence the modal DXF import dialog.
+
+    ``importDXF.insert`` shows a modal dialog in the GUI whenever the Draft
+    ``dxfShowDialog`` preference is on (the default), and an RPC-driven import
+    has no user to answer it — the GUI thread would block until someone clicks
+    the dialog on the FreeCAD machine. The preference is restored afterwards,
+    so manual imports in the GUI keep behaving as configured.
+    """
+    import FreeCAD
+
+    group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+    previous = group.GetBool("dxfShowDialog", True)
+    group.SetBool("dxfShowDialog", False)
+    try:
+        yield
+    finally:
+        group.SetBool("dxfShowDialog", previous)
+
+
 def import_into(doc: Any, path: str) -> list[dict[str, str]]:
     """Import a file into *doc* and report the objects it added."""
     family = classify_import(path)
@@ -87,7 +109,8 @@ def import_into(doc: Any, path: str) -> list[dict[str, str]]:
         # FreeCAD's bundled C++ DXF reader; no ezdxf dependency. Creates Draft
         # geometry plus a Layer/LayerContainer for the drawing's layers.
         import importDXF
-        importDXF.insert(path, doc.Name)
+        with suppress_dxf_dialog():
+            importDXF.insert(path, doc.Name)
     else:
         import Mesh
         Mesh.insert(path, doc.Name)

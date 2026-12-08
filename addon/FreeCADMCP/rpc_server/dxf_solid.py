@@ -96,8 +96,10 @@ def dxf_to_solid(
 
         stage = "dxf import"
         import importDXF
+        from rpc_server.file_transfer import suppress_dxf_dialog
         imported_before = {obj.Name for obj in doc.Objects}
-        importDXF.insert(path, doc.Name)
+        with suppress_dxf_dialog():
+            importDXF.insert(path, doc.Name)
         doc.recompute()
         imported = [obj for obj in doc.Objects if obj.Name not in imported_before]
         if not imported:
