@@ -564,6 +564,38 @@ def list_joints_operation(
         return error_response(f"Failed to list joints: {str(e)}")
 
 
+def dxf_to_solid_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    path: str,
+    name: str = "DxfSolid",
+    height: float = 10.0,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.dxf_to_solid(doc_name, path, name, height)
+        if res.get("success"):
+            skip_screenshot = only_text_feedback or not include_screenshot
+            screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+            solid_count = len(res.get("solids", []))
+            summary = (
+                f"DXF extruded into {solid_count} solid(s) "
+                f"({res.get('closed_regions')} closed region(s), "
+                f"{res.get('open_wires_skipped')} open contour(s) skipped)."
+            )
+            response = json_response({"summary": summary, **res})
+            return add_screenshot_if_available(response, screenshot, skip_screenshot)
+        return ErrorResponse(json_response({
+            "summary": f"DXF solid creation failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to create solids from DXF: {str(e)}")
+        return error_response(f"Failed to create solids from DXF: {str(e)}")
+
+
 def reload_document_operation(
     freecad: FreeCADConnection,
     doc_name: str,

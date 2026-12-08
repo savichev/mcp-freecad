@@ -47,6 +47,7 @@
 | `add_drawing_section` | Add a TechDraw section view cut from an existing drawing view. |
 | `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
 | `import_file` | Import STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY files into a document. |
+| `dxf_to_solid` | Import a DXF file and extrude its closed regions into solids. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
 | `set_spreadsheet` | Write spreadsheet cells, values or `=` formulas. |
@@ -306,6 +307,12 @@ objects and also mesh Part shapes automatically (linear deflection 0.1 mm).
 `format` overrides the extension inferred from the path. Both tools report the
 file path and size; the files live on the FreeCAD machine, not on the MCP
 client.
+
+`dxf_to_solid` turns a DXF drawing into 3D geometry: connected edges form
+contours, closed contours become faces (nested faces are subtracted as holes),
+and the faces are extruded along +Z into `Part::Feature` solids. The imported
+2D edge objects are removed, so the document keeps only the solids; open
+contours are skipped and counted in the reply.
 
 ## Spreadsheets and expressions
 

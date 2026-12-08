@@ -33,4 +33,5 @@ __version__ = _read_version()
 # Protocol 13 adds get_active_screenshot background/display_mode controls,
 # the fem_mesh method and the assembly joint methods (create_joint,
 # ground_component, solve_assembly, list_joints).
-PROTOCOL_VERSION = 13
+# Protocol 14 adds the dxf_to_solid method (DXF profiles extruded into solids).
+PROTOCOL_VERSION = 14

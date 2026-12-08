@@ -498,3 +498,10 @@ class FreeCADConnection:
     def list_joints(self, doc_name: str, assembly_name: str | None = None) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.list_joints(doc_name, assembly_name)
+
+    def dxf_to_solid(self, doc_name: str, path: str, name: str = "DxfSolid",
+                     height: float = 10.0) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: DXF solid creation is disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.dxf_to_solid(doc_name, path, name, height)
