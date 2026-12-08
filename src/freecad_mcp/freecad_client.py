@@ -528,3 +528,9 @@ class FreeCADConnection:
                 doc_name, target_name, name, tool_diameter, final_depth,
                 stepover, stepdown, postprocessor, path,
             )
+
+    def fem_results(self, doc_name: str, analysis_name: str,
+                    yield_strength: float | None = None,
+                    csv_path: str | None = None) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.fem_results(doc_name, analysis_name, yield_strength, csv_path)

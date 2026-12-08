@@ -17,6 +17,7 @@ from xmlrpc.client import Fault
 from rpc_server.commands import register_commands, schedule_toggle_sync
 from rpc_server.fem_executor import run_fem_analysis as _run_fem_analysis
 from rpc_server.fem_meshing import fem_mesh as _fem_mesh
+from rpc_server.fem_results import fem_results as _fem_results
 from rpc_server.assembly_joints import (
     create_joint as _create_joint,
     ground_component as _ground_component,
@@ -407,6 +408,19 @@ class FreeCADRPC:
                 doc_name, mesh_name, target_name, element_size, order, analysis_name,
             ),
             operation_name="fem_mesh",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def fem_results(self, doc_name: str, analysis_name: str,
+                    yield_strength: float | None = None,
+                    csv_path: str | None = None) -> dict[str, Any]:
+        """Analyse the results of a solved FEM analysis."""
+        self._require_method("fem_results")
+        res = self._dispatch_gui(
+            lambda: self._fem_results_gui(doc_name, analysis_name, yield_strength, csv_path),
+            operation_name="fem_results",
         )
         if isinstance(res, dict):
             return res
@@ -834,6 +848,15 @@ class FreeCADRPC:
                       element_size: float | None, order: str,
                       analysis_name: str | None):
         return _fem_mesh(doc_name, mesh_name, target_name, element_size, order, analysis_name)
+
+    def _fem_results_gui(self, doc_name: str, analysis_name: str,
+                         yield_strength: float | None, csv_path: str | None):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _fem_results(doc_name, analysis_name, yield_strength, csv_path)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

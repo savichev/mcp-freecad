@@ -60,6 +60,7 @@ from .operations import (
     export_drawing_operation,
     export_objects_operation,
     fem_mesh_operation,
+    fem_results_operation,
     fillet_operation,
     find_objects_operation,
     get_object_operation,
@@ -2581,6 +2582,40 @@ def fem_mesh(
         analysis_name,
         include_screenshot,
         view_name,
+    )
+
+
+@tool
+def fem_results(
+    ctx: Context,
+    doc_name: str,
+    analysis_name: str,
+    yield_strength: float | None = None,
+    csv_path: str | None = None,
+) -> list[TextContent]:
+    """Analyse the results of a solved FEM analysis (read-only).
+
+    Reads the mechanical result object of ``analysis_name`` (von Mises stress,
+    displacement lengths, principal stresses) and reports statistics: max/min/
+    mean and the p50/p90/p99 percentiles of the von Mises stress, the node and
+    its position at the maximum stress, displacement statistics and the safety
+    factor against ``yield_strength`` (MPa) when given. ``csv_path`` optionally
+    exports the per-node table (node id, von Mises MPa, displacement mm) on
+    the FreeCAD machine. Run ``run_fem_analysis`` first; the analysis itself
+    is not modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document with the analysis.
+        analysis_name: Name of the solved Fem::FemAnalysis container.
+        yield_strength: Material yield strength in MPa; when given, the safety factor is reported.
+        csv_path: Optional path for the per-node CSV export.
+    """
+    return fem_results_operation(
+        get_freecad_connection(),
+        doc_name,
+        analysis_name,
+        yield_strength,
+        csv_path,
     )
 
 

@@ -224,3 +224,18 @@ def test_native_cam_profile() -> None:
     reply = _run_addon_scenario("cam_profile_scenario.py", 120)
     assert reply["success"], reply
     assert "NATIVE_CAM_PROFILE_OK" in reply["output"], reply
+
+
+def test_native_fem_results_analysis() -> None:
+    ccx = os.environ.get("FREECAD_TEST_CCX")
+    if not ccx:
+        pytest.skip("set FREECAD_TEST_CCX to the CalculiX executable")
+    root = Path(__file__).resolve().parents[1]
+    scenario = root / "tests/native/fem_results_scenario.py"
+    code = (
+        f"import runpy; runpy.run_path({str(scenario)!r}, init_globals="
+        f"{{'ADDON_PATH': {str(root / 'addon/FreeCADMCP')!r}, 'CCX_PATH': {ccx!r}}})"
+    )
+    reply = run_headless(code, 180, COMMAND)
+    assert reply["success"], reply
+    assert "NATIVE_FEM_RESULTS_OK" in reply["output"], reply
