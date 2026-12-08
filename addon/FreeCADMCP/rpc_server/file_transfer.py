@@ -83,15 +83,25 @@ def suppress_dxf_dialog():
     the dialog on the FreeCAD machine. The preference is restored afterwards,
     so manual imports in the GUI keep behaving as configured.
     """
-    import FreeCAD
+    # The preference store only exists in a real FreeCAD process; in headless
+    # test stubs (or an odd build) there is no dialog to suppress, so the whole
+    # guard degrades to a no-op instead of failing the import.
+    try:
+        import FreeCAD
 
-    group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
-    previous = group.GetBool("dxfShowDialog", True)
-    group.SetBool("dxfShowDialog", False)
+        group = FreeCAD.ParamGet("User parameter:BaseApp/Preferences/Mod/Draft")
+        previous = group.GetBool("dxfShowDialog", True)
+        group.SetBool("dxfShowDialog", False)
+    except Exception:
+        yield
+        return
     try:
         yield
     finally:
-        group.SetBool("dxfShowDialog", previous)
+        try:
+            group.SetBool("dxfShowDialog", previous)
+        except Exception:
+            pass
 
 
 def import_into(doc: Any, path: str) -> list[dict[str, str]]:
