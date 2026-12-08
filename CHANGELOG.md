@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [0.8.4] - 2026-12-08
+
+### Added
+
+- `cam_profile`: create a CAM profile (perimeter) operation on a solid and post it to G-code — a Path job with a Profile operation is computed by the FreeCAD CAM kernel and post processed through the named post processor ("fanuc" by default); the G-code file is written on the FreeCAD machine. The CAM workbench ships with FreeCAD, so the whole chain also works headless.
+
+### Changed
+
+- RPC protocol version bumped to 16 (new `cam_profile` method); the tool is blocked in restricted mode like the rest of the modelling family.
+
 ## [0.8.3] - 2026-12-08
 
 ### Added
