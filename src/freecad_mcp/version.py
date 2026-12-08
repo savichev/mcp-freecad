@@ -31,7 +31,9 @@ from typing import Any
 # G-code through the Path kernel).
 # Protocol 17 adds the fem_results method (read-only analysis of a solved
 # FEM analysis: statistics, safety factor, optional CSV export).
-PROTOCOL_VERSION = 17
+# Protocol 18 adds the practical batch: export_dxf, check_interference,
+# export_bom and inspect_model (read-only model tools and file exports).
+PROTOCOL_VERSION = 18
 
 try:
     __version__ = version("freecad-mcp")

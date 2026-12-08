@@ -534,3 +534,21 @@ class FreeCADConnection:
                     csv_path: str | None = None) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.fem_results(doc_name, analysis_name, yield_strength, csv_path)
+
+    def export_dxf(self, doc_name: str, obj_names: list[str],
+                   path: str | None = None) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.export_dxf(doc_name, obj_names, path)
+
+    def check_interference(self, doc_name: str,
+                           obj_names: list[str]) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.check_interference(doc_name, obj_names)
+
+    def export_bom(self, doc_name: str, path: str | None = None) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.export_bom(doc_name, path)
+
+    def inspect_model(self, doc_name: str) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.inspect_model(doc_name)

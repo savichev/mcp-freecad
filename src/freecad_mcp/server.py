@@ -36,6 +36,7 @@ from .operations import (
     boolean_operation_operation,
     cam_profile_operation,
     chamfer_operation,
+    check_interference_operation,
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
@@ -57,7 +58,9 @@ from .operations import (
     execute_code_async_operation,
     execute_code_headless_operation,
     execute_code_operation,
+    export_bom_operation,
     export_drawing_operation,
+    export_dxf_operation,
     export_objects_operation,
     fem_mesh_operation,
     fem_results_operation,
@@ -75,6 +78,7 @@ from .operations import (
     ground_component_operation,
     import_file_operation,
     insert_part_from_library_operation,
+    inspect_model_operation,
     list_documents_operation,
     list_joints_operation,
     measure_angle_operation,
@@ -2617,6 +2621,85 @@ def fem_results(
         yield_strength,
         csv_path,
     )
+
+
+@tool
+def export_dxf(
+    ctx: Context,
+    doc_name: str,
+    object_names: list[str],
+    path: str | None = None,
+) -> list[TextContent]:
+    """Export document objects to a DXF file on the FreeCAD machine.
+
+    Accepts Draft geometry and Part shapes (wires and edges become DXF
+    entities); groups contribute their contents. ``path`` follows the usual
+    rules: absolute, document-relative, or omitted for a temporary file whose
+    path is reported back. Read-only for the document.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        object_names: Objects to export (at least one).
+        path: Output DXF file path; None writes a temporary file.
+    """
+    return export_dxf_operation(get_freecad_connection(), doc_name, object_names, path)
+
+
+@tool
+def check_interference(
+    ctx: Context,
+    doc_name: str,
+    object_names: list[str],
+) -> list[TextContent]:
+    """Report overlapping object pairs with shared volume and minimum distance.
+
+    Compares every pair of the named objects (at least two) and returns only
+    the pairs whose shapes actually overlap, each with its common volume and
+    the closest distance between them. Read-only.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        object_names: Objects to compare (at least two).
+    """
+    return check_interference_operation(get_freecad_connection(), doc_name, object_names)
+
+
+@tool
+def export_bom(
+    ctx: Context,
+    doc_name: str,
+    path: str | None = None,
+) -> list[TextContent]:
+    """Collect the document's solids into a bill of materials and write a CSV.
+
+    Solid-bearing objects are grouped by label with their volumes summed (the
+    same automatic collection as the drawing BOM). ``path`` follows the usual
+    rules: absolute, document-relative, or omitted for a temporary file whose
+    path is reported back. Read-only for the document.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        path: Output CSV file path; None writes a temporary file.
+    """
+    return export_bom_operation(get_freecad_connection(), doc_name, path)
+
+
+@tool
+def inspect_model(
+    ctx: Context,
+    doc_name: str,
+) -> list[TextContent]:
+    """Read-only model report: objects, volumes, bounding boxes, interference.
+
+    Lists every object with its type and, for shapes, the volume, bounding box
+    and validity flag; runs the pairwise interference check over the document's
+    solids; and reports the drawing pages and FEM analyses the document
+    contains. The document is not modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+    """
+    return inspect_model_operation(get_freecad_connection(), doc_name)
 
 
 @tool

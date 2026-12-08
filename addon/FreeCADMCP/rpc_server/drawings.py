@@ -809,3 +809,40 @@ def create_drawing_package(
         "bom": bom_result,
         "exports": exports,
     }
+
+
+def export_bom(doc: "FreeCAD.Document", path: str | None) -> dict[str, Any]:
+    """Collect the document's solids into a bill of materials and write a CSV.
+
+    Reuses the same automatic collection as the drawing BOM (solid-bearing
+    objects grouped by label, volumes summed). ``path`` follows the usual
+    rules: absolute, document-relative, or omitted for a temporary file whose
+    path is reported back. The document is not modified.
+    """
+    rows = _collect_bom_rows(doc, None)
+
+    def csv_field(value: Any) -> str:
+        text = "" if value is None else str(value)
+        return '"' + text.replace('"', '""') + '"'
+
+    target = resolve_export_path(path, doc, ".csv")
+    lines = ["Pos,Name,Qty,Volume_mm3"]
+    for row in rows:
+        lines.append(",".join([
+            str(row["position"]),
+            csv_field(row["name"]),
+            str(row["quantity"]),
+            csv_field(row.get("volume")),
+        ]))
+    with open(target, "w", encoding="utf-8", newline="") as handle:
+        handle.write("\n".join(lines) + "\n")
+    size = os.path.getsize(target)
+    FreeCAD.Console.PrintMessage(
+        f"BOM '{target}' ({len(rows)} row(s)) written via RPC.\n"
+    )
+    return {
+        "success": True,
+        "rows": len(rows),
+        "csv": {"path": target, "size": size},
+        "mutation_outcome": "completed",
+    }

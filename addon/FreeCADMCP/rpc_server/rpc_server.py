@@ -58,6 +58,7 @@ from rpc_server.drawings import (
     add_section_view as _add_drawing_section_view,
     add_bom as _add_drawing_bom,
     create_drawing_package as _create_drawing_package,
+    export_bom as _export_bom,
 )
 from rpc_server.solids import (
     boolean_operation as _boolean_operation,
@@ -65,11 +66,14 @@ from rpc_server.solids import (
     chamfer as _chamfer,
 )
 from rpc_server.file_transfer import (
+    export_dxf as _export_dxf,
     export_from as _export_objects_from,
     import_into as _import_file_into,
 )
 from rpc_server.measurements import (
+    check_interference as _check_interference,
     interference_pairs as _interference_pairs,
+    inspect_model as _inspect_model,
     measure_angle as _measure_angle,
     measure_distance as _measure_distance,
     shape_report as _shape_report,
@@ -421,6 +425,53 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._fem_results_gui(doc_name, analysis_name, yield_strength, csv_path),
             operation_name="fem_results",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def export_dxf(self, doc_name: str, obj_names: list[str],
+                   path: str | None = None) -> dict[str, Any]:
+        """Export document objects to a DXF file."""
+        self._require_method("export_dxf")
+        res = self._dispatch_gui(
+            lambda: self._export_dxf_gui(doc_name, obj_names, path),
+            timeout=120,
+            operation_name="export_dxf",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def check_interference(self, doc_name: str,
+                           obj_names: list[str]) -> dict[str, Any]:
+        """Report overlapping object pairs with shared volume and distance."""
+        self._require_method("check_interference")
+        res = self._dispatch_gui(
+            lambda: self._check_interference_gui(doc_name, obj_names),
+            operation_name="check_interference",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def export_bom(self, doc_name: str, path: str | None = None) -> dict[str, Any]:
+        """Collect the document's solids into a BOM and write a CSV."""
+        self._require_method("export_bom")
+        res = self._dispatch_gui(
+            lambda: self._export_bom_gui(doc_name, path),
+            operation_name="export_bom",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def inspect_model(self, doc_name: str) -> dict[str, Any]:
+        """Read-only model report: objects, volumes, bounding boxes, interference."""
+        self._require_method("inspect_model")
+        res = self._dispatch_gui(
+            lambda: self._inspect_model_gui(doc_name),
+            operation_name="inspect_model",
         )
         if isinstance(res, dict):
             return res
@@ -857,6 +908,38 @@ class FreeCADRPC:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         self._policy.require_document(doc)
         return _fem_results(doc_name, analysis_name, yield_strength, csv_path)
+
+    def _export_dxf_gui(self, doc_name: str, obj_names: list[str], path: str | None):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _export_dxf(doc, obj_names, path)
+
+    def _check_interference_gui(self, doc_name: str, obj_names: list[str]):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _check_interference(doc, obj_names)
+
+    def _export_bom_gui(self, doc_name: str, path: str | None):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _export_bom(doc, path)
+
+    def _inspect_model_gui(self, doc_name: str):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _inspect_model(doc)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

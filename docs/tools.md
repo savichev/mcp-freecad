@@ -49,6 +49,10 @@
 | `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
 | `import_file` | Import STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY files into a document. |
 | `dxf_to_solid` | Import a DXF file and extrude its closed regions into solids. |
+| `export_dxf` | Export document objects to a DXF file on the FreeCAD machine. |
+| `check_interference` | Report overlapping object pairs with shared volume and minimum distance. |
+| `export_bom` | Collect the document's solids into a bill of materials and write a CSV. |
+| `inspect_model` | Read-only model report: objects, volumes, bounding boxes, interference. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -314,6 +318,15 @@ volume x density. With `check_interference: true` every pair of measured shapes
 is checked for overlap and interfering pairs are reported with their shared
 volume and minimum distance — the check is O(n^2), so keep the selection small.
 
+`check_interference` compares every pair of the named objects (at least two)
+and reports only the overlapping pairs with their shared volume and minimum
+distance — the standalone counterpart of the `check_interference: true` option
+of `get_mass_properties`. `inspect_model` returns a read-only model report:
+every object with its type, volume, bounding box and validity flag, the
+interfering solid pairs, plus the drawing pages and FEM analyses present.
+`export_bom` collects the document's solids into a bill of materials (grouped
+by label, volumes summed) and writes it as a CSV on the FreeCAD machine.
+
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`
 reports the angle in degrees between two objects: by default between the
@@ -339,6 +352,11 @@ contours, closed contours become faces (nested faces are subtracted as holes),
 and the faces are extruded along +Z into `Part::Feature` solids. The imported
 2D edge objects are removed, so the document keeps only the solids; open
 contours are skipped and counted in the reply.
+
+`export_dxf` writes document objects back to a DXF file on the FreeCAD
+machine (Draft geometry and Part wires/edges become DXF entities); `path` is
+absolute, document-relative, or omitted for a temporary file whose path is
+reported back.
 
 ## Spreadsheets and expressions
 
