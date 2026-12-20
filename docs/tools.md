@@ -56,6 +56,10 @@
 | `get_undo_state` | Report a document's undo/redo capacity and its most recent entries. |
 | `undo` | Undo committed changes, walking FreeCAD's undo history back. |
 | `redo` | Re-apply changes that were undone. |
+| `create_design_table` | Create a parametric design table: named parameters as aliased spreadsheet cells. |
+| `bind_expressions` | Bind object properties to FreeCAD expressions, atomically. |
+| `regenerate` | Recompute the document so spreadsheet-driven geometry refreshes. |
+| `diff_design` | Preview a design-table change and report the geometric deltas. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -354,6 +358,22 @@ Three limits are worth knowing before relying on `undo`:
 
 A multi-step call that fails part-way reports how many steps it did apply, so a
 partial rollback is never mistaken for a no-op.
+
+The design-table family turns a spreadsheet into the single source of truth for
+a model. `create_design_table` lays out named parameters as aliased cells (name
+in column A, value in column B), `bind_expressions` points object properties at
+them with FreeCAD expressions (`DesignTable.length`) in one atomic transaction,
+`set_spreadsheet` changes the values, and `regenerate` recomputes the document
+so every bound object refreshes. `diff_design` previews a change instead of
+committing it: it applies the new values, measures the affected objects, then
+restores the originals and reports the volume, bounding-box and placement
+deltas — so you can see "what if I double the length?" before doing it.
+
+Two things to know: FreeCAD refreshes expression-bound geometry only on a
+*document* recompute, so a spreadsheet write alone will not move the model —
+call `regenerate` (or any tool that recomputes) afterwards. And FreeCAD clamps
+some values, so a negative length will not shrink a box below zero; `diff_design`
+reports the geometry that actually resulted, not the requested intent.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

@@ -48,6 +48,12 @@ from rpc_server.stdout_capture import capture_stdout
 from rpc_server.script_state import ScriptState
 from rpc_server.access_policy import AccessPolicy, BLOCKED_METHODS, SCOPED_METHODS, denied
 from rpc_server.script_transaction import ScriptTransaction
+from rpc_server.design_table import (
+    bind_expressions as _bind_expressions,
+    create_design_table as _create_design_table,
+    diff_design as _diff_design,
+    regenerate as _regenerate,
+)
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -507,6 +513,55 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._undo_gui(doc_name, steps, "redo"),
             operation_name="redo",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def create_design_table(
+        self, doc_name: str, name: str, parameters: dict[str, Any],
+    ) -> dict[str, Any]:
+        """Create an aliased parameter spreadsheet driving model geometry."""
+        self._require_method("create_design_table")
+        res = self._dispatch_gui(
+            lambda: self._create_design_table_gui(doc_name, name, parameters),
+            operation_name="create_design_table",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def bind_expressions(self, doc_name: str, bindings: list[Any]) -> dict[str, Any]:
+        """Bind object properties to expressions in one atomic transaction."""
+        self._require_method("bind_expressions")
+        res = self._dispatch_gui(
+            lambda: self._bind_expressions_gui(doc_name, bindings),
+            operation_name="bind_expressions",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def regenerate(self, doc_name: str) -> dict[str, Any]:
+        """Recompute the document so spreadsheet-driven geometry refreshes."""
+        self._require_method("regenerate")
+        res = self._dispatch_gui(
+            lambda: self._regenerate_gui(doc_name),
+            operation_name="regenerate",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def diff_design(
+        self, doc_name: str, changes: dict[str, Any],
+        table: str | None = None, objects: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Preview parameter changes and report the geometric deltas."""
+        self._require_method("diff_design")
+        res = self._dispatch_gui(
+            lambda: self._diff_design_gui(doc_name, changes, table, objects),
+            operation_name="diff_design",
         )
         if isinstance(res, dict):
             return res
@@ -994,6 +1049,44 @@ class FreeCADRPC:
         # documents and primitive-only invariant.
         self._policy.require_mutable(doc)
         return _undo_document(doc, steps) if direction == "undo" else _redo_document(doc, steps)
+
+    def _create_design_table_gui(self, doc_name: str, name: str, parameters: dict):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # A design table is a Spreadsheet::Sheet plus expression bindings --
+        # advanced parametric tooling, mutable like the rest of that family.
+        self._policy.require_mutable(doc)
+        return _create_design_table(doc, name, parameters)
+
+    def _bind_expressions_gui(self, doc_name: str, bindings: list):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_mutable(doc)
+        return _bind_expressions(doc, bindings)
+
+    def _regenerate_gui(self, doc_name: str):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # Recompute settles the document without writing properties, so the
+        # lighter require_document guard applies.
+        self._policy.require_document(doc)
+        return _regenerate(doc)
+
+    def _diff_design_gui(self, doc_name: str, changes: dict, table, objects):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The experiment writes spreadsheet cells (restored afterwards), which
+        # is a mutation, so it carries the full mutable guard.
+        self._policy.require_mutable(doc)
+        return _diff_design(doc, changes, table, objects)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

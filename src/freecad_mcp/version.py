@@ -35,7 +35,10 @@ from typing import Any
 # export_bom and inspect_model (read-only model tools and file exports).
 # Protocol 19 adds undo/redo of committed changes: get_undo_state, undo and
 # redo walk FreeCAD's per-transaction undo history through the RPC interface.
-PROTOCOL_VERSION = 19
+# Protocol 20 adds the parametric design table: create_design_table,
+# bind_expressions, regenerate and diff_design turn a spreadsheet into the
+# single source of truth for model geometry.
+PROTOCOL_VERSION = 20
 
 try:
     __version__ = version("freecad-mcp")

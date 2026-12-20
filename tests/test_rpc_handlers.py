@@ -14,6 +14,10 @@ import pytest
 from test_gui_dispatch import load_gui_dispatch, ThreadedWaker
 from test_rpc_concurrency import client, running_server
 
+# rpc_server.py loads the real design_table module, which imports
+# _coerce_value from rpc_server.sheets -- the fixture stub below must carry it.
+from rpc_server.sheets import _coerce_value as _real_coerce_value
+
 
 RPC_PATH = (
     Path(__file__).resolve().parents[1]
@@ -107,6 +111,7 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
             "sheets": types.SimpleNamespace(
                 read_sheet=lambda _sheet: {},
                 write_cells=lambda *_args: None,
+                _coerce_value=_real_coerce_value,
             ),
         }
         with monkeypatch.context() as patch:

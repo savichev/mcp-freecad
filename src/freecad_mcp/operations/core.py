@@ -1685,3 +1685,108 @@ def _step_response(res: dict[str, Any], direction: str, verb: str) -> ToolRespon
     if applied:
         summary += f" {applied} step(s) were already applied: {detail}."
     return ErrorResponse(json_response({"summary": summary, **res}))
+
+
+def create_design_table_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    name: str,
+    parameters: dict[str, Any],
+) -> ToolResponse:
+    try:
+        res = freecad.create_design_table(doc_name, name, parameters)
+        if res.get("success"):
+            count = len(res.get("parameters", {}))
+            return json_response({
+                "summary": (
+                    f"Created design table '{res.get('sheet')}' with {count} "
+                    f"parameter(s); reference them as "
+                    f"'{res.get('expression_prefix')}<alias>'."
+                ),
+                **res,
+            })
+        return ErrorResponse(json_response({
+            "summary": f"Failed to create design table: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to create design table: {str(e)}")
+        return error_response(f"Failed to create design table: {str(e)}")
+
+
+def bind_expressions_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    bindings: list[Any],
+) -> ToolResponse:
+    try:
+        res = freecad.bind_expressions(doc_name, bindings)
+        if res.get("success"):
+            return json_response({
+                "summary": f"Bound {res.get('count')} expression(s).",
+                **res,
+            })
+        # A failed batch is rolled back; name the binding that broke it.
+        index = res.get("failed_index")
+        where = f" at binding {index}" if index is not None else ""
+        return ErrorResponse(json_response({
+            "summary": f"Failed to bind expressions{where}: {res.get('error')} "
+                       f"(the batch was rolled back).",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to bind expressions: {str(e)}")
+        return error_response(f"Failed to bind expressions: {str(e)}")
+
+
+def regenerate_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+) -> ToolResponse:
+    try:
+        res = freecad.regenerate(doc_name)
+        if res.get("success"):
+            count = res.get("recomputed", 0)
+            return json_response({
+                "summary": (
+                    f"Recomputed '{res.get('document')}': {count} object(s) "
+                    f"updated." if count else
+                    f"Recomputed '{res.get('document')}': already up to date."
+                ),
+                **res,
+            })
+        return ErrorResponse(json_response({
+            "summary": f"Recompute failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to recompute: {str(e)}")
+        return error_response(f"Failed to recompute: {str(e)}")
+
+
+def diff_design_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    changes: dict[str, Any],
+    table: str | None = None,
+    objects: list[str] | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.diff_design(doc_name, changes, table, objects)
+        if res.get("success"):
+            changed = [o["name"] for o in res.get("objects", []) if o.get("changed")]
+            summary = (
+                f"Previewed changes to {', '.join(res.get('changes', {}))} on "
+                f"'{res.get('table')}': {len(changed)} object(s) would change"
+                + (f" ({', '.join(changed)})" if changed else "") + "."
+            )
+            if not res.get("restored"):
+                summary += " WARNING: the document was not fully restored."
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Design diff failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to diff design: {str(e)}")
+        return error_response(f"Failed to diff design: {str(e)}")

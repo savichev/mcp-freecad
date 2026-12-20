@@ -13,11 +13,12 @@ upstream version they are based on.
 
 ### Added
 
+- Parametric design table — a spreadsheet as the single source of truth for model geometry: `create_design_table` (named parameters as aliased spreadsheet cells, built in one transaction), `bind_expressions` (atomic batch binding of object properties to FreeCAD expressions such as `DesignTable.length`, rolled back as a whole on any failure), `regenerate` (recompute the document so spreadsheet-driven geometry refreshes — a sheet recompute alone leaves bound objects stale) and `diff_design` (preview a parameter change: apply, measure volume/bounding box/placement, restore, and report the geometric deltas without committing).
 - Undo/redo of committed document changes: `get_undo_state` (undo/redo capacity, recent entry labels, whether the document records undo and whether a transaction is open), `undo` and `redo` (walk FreeCAD's undo history, one recorded transaction per step, then recompute). FreeCAD records history per transaction, so one step can revert several objects at once, and the reported label is FreeCAD's own. The tools refuse to run across an open transaction or on a document with `UndoMode` off instead of reporting a silent no-op, and a multi-step call that fails part-way reports how many steps it applied.
 
 ### Changed
 
-- RPC protocol version bumped to 19 (three new methods); `undo`/`redo` are scoped like the other mutations and stay confined to the listener's own documents in restricted mode, while `get_undo_state` is read-only.
+- RPC protocol version bumped to 20 (seven new methods). The design-table tools are blocked in restricted mode like the rest of the spreadsheet/expression family; `regenerate` is scoped (it only recomputes the document). `undo`/`redo` are scoped like the other mutations and stay confined to the listener's own documents in restricted mode, while `get_undo_state` is read-only.
 
 ## [0.8.6] - 2026-12-08
 

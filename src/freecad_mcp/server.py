@@ -88,6 +88,10 @@ from .operations import (
     redo_operation,
     run_fem_analysis_operation,
     undo_operation,
+    bind_expressions_operation,
+    create_design_table_operation,
+    diff_design_operation,
+    regenerate_operation,
     save_document_as_operation,
     save_document_operation,
     set_appearance_operation,
@@ -202,6 +206,10 @@ RESTRICTED_TOOLS = frozenset({
     # mode like Python execution; list_nodes/pool_status/get_pool_task_status
     # stay visible as read-only diagnostics and routing is transparent.
     "add_node", "remove_node", "benchmark_node", "submit_pool_task",
+    # Protocol 20: the design table family creates spreadsheets and binds
+    # expressions (advanced parametric tooling); regenerate stays visible as a
+    # read-only document settle, mirroring the addon-side policy.
+    "create_design_table", "bind_expressions", "diff_design",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -2765,6 +2773,100 @@ def redo(
         steps: How many recorded steps to redo (1-50, default 1).
     """
     return redo_operation(get_freecad_connection(), doc_name, steps)
+
+
+@tool
+def create_design_table(
+    ctx: Context,
+    doc_name: str,
+    name: str,
+    parameters: dict[str, Any],
+) -> list[TextContent]:
+    """Create a parametric design table: named parameters driving geometry.
+
+    Lays out ``parameters`` as a Spreadsheet::Sheet -- each name in column A,
+    its value in column B with that name as a spreadsheet alias -- so a bound
+    expression references it as ``<name>.<alias>`` (e.g. ``DesignTable.length``).
+    Names and aliases must be plain identifiers. The sheet is built in one
+    transaction; a failure leaves no partial sheet. Pair it with
+    ``bind_expressions`` to drive object properties, ``set_spreadsheet`` to
+    change values and ``regenerate`` to refresh the model.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        name: Spreadsheet name (a plain identifier, e.g. "DesignTable").
+        parameters: {alias: value} pairs; values are numbers or strings.
+    """
+    return create_design_table_operation(get_freecad_connection(), doc_name, name, parameters)
+
+
+@tool
+def bind_expressions(
+    ctx: Context,
+    doc_name: str,
+    bindings: list[dict[str, Any]],
+) -> list[TextContent]:
+    """Bind object properties to FreeCAD expressions, atomically.
+
+    Each binding is ``{"object": name, "property": path, "expression": expr}``;
+    an empty expression clears the binding. This is the transactional batch
+    form of ``set_expression``: every object is resolved before anything is
+    applied, and any failure aborts the whole batch, so the document is never
+    left half-bound. Typical use points properties at design-table parameters
+    (``DesignTable.length``).
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        bindings: List of {"object", "property", "expression"} objects.
+    """
+    return bind_expressions_operation(get_freecad_connection(), doc_name, bindings)
+
+
+@tool
+def regenerate(
+    ctx: Context,
+    doc_name: str,
+) -> list[TextContent]:
+    """Recompute the document so spreadsheet-driven geometry refreshes.
+
+    FreeCAD only refreshes expression-bound geometry on a *document* recompute;
+    recomputing the spreadsheet alone leaves dependent objects stale. Call this
+    after changing design-table values (or after an external edit) to settle the
+    model. A result of 0 means the document was already up to date.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+    """
+    return regenerate_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def diff_design(
+    ctx: Context,
+    doc_name: str,
+    changes: dict[str, Any],
+    table: str | None = None,
+    objects: list[str] | None = None,
+) -> list[TextContent]:
+    """Preview a design-table change and report the geometric deltas.
+
+    Applies ``changes`` (parameter alias -> new value) to the design table,
+    recomputes, measures the named objects, then restores the original values
+    and recomputes again -- the document is left exactly as it was. Reports per
+    object the volume before/after/delta, bounding box, whether the placement
+    moved, and validity. ``table`` defaults to the document's only spreadsheet;
+    ``objects`` defaults to every object with a shape.
+
+    FreeCAD clamps some values (a negative length will not shrink a box below
+    zero), so the report describes the geometry that actually resulted.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        changes: {alias: value} parameter changes to preview.
+        table: Spreadsheet name (default: the document's only spreadsheet).
+        objects: Object names to measure (default: every object with a shape).
+    """
+    return diff_design_operation(get_freecad_connection(), doc_name, changes, table, objects)
 
 
 @tool

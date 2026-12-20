@@ -61,6 +61,11 @@ BLOCKED_METHODS = {
     # Protocol 16: CAM operations run the Path kernel and create job/operation
     # objects, blocked like the rest of the modelling family.
     "cam_profile",
+    # Protocol 20: the design table creates a Spreadsheet::Sheet and binds
+    # expressions to it, and diff_design writes those cells (then restores
+    # them); both are advanced parametric tooling, blocked like the rest of
+    # the spreadsheet/expression family. regenerate only settles the document.
+    "create_design_table", "bind_expressions", "diff_design",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
@@ -91,6 +96,9 @@ SCOPED_METHODS = {
     # back towards an earlier state rather than past one, so they stay scoped
     # and require_mutable still confines them to this listener's documents.
     "get_undo_state", "undo", "redo",
+    # Protocol 20: regenerate only recomputes the document -- no new objects,
+    # no property writes -- so it stays scoped like the read-only family.
+    "regenerate",
 }
 
 

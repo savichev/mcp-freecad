@@ -564,3 +564,24 @@ class FreeCADConnection:
     def redo(self, doc_name: str, steps: int = 1) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.redo(doc_name, steps)
+
+    def create_design_table(
+        self, doc_name: str, name: str, parameters: dict[str, Any],
+    ) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.create_design_table(doc_name, name, parameters)
+
+    def bind_expressions(self, doc_name: str, bindings: list[Any]) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.bind_expressions(doc_name, bindings)
+
+    def regenerate(self, doc_name: str) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.regenerate(doc_name)
+
+    def diff_design(
+        self, doc_name: str, changes: dict[str, Any],
+        table: str | None = None, objects: list[str] | None = None,
+    ) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.diff_design(doc_name, changes, table, objects)
