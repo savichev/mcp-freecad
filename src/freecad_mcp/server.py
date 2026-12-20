@@ -74,6 +74,7 @@ from .operations import (
     get_spreadsheet_operation,
     get_task_status_operation,
     get_rpc_status_operation,
+    get_undo_state_operation,
     get_view_operation,
     ground_component_operation,
     import_file_operation,
@@ -84,7 +85,9 @@ from .operations import (
     measure_angle_operation,
     measure_distance_operation,
     reload_document_operation,
+    redo_operation,
     run_fem_analysis_operation,
+    undo_operation,
     save_document_as_operation,
     save_document_operation,
     set_appearance_operation,
@@ -2701,6 +2704,67 @@ def inspect_model(
         doc_name: Name of the FreeCAD document.
     """
     return inspect_model_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def get_undo_state(
+    ctx: Context,
+    doc_name: str,
+) -> list[TextContent]:
+    """Report a document's undo/redo capacity and its most recent entries.
+
+    FreeCAD records undo history per transaction, so one entry can cover
+    several objects. Returns how many steps are available in each direction,
+    the newest labels (most recent first), whether the document records undo
+    at all (``UndoMode``), and whether a transaction is still open.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+    """
+    return get_undo_state_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def undo(
+    ctx: Context,
+    doc_name: str,
+    steps: int = 1,
+) -> list[TextContent]:
+    """Undo committed changes in a document, back towards an earlier state.
+
+    Walks FreeCAD's undo history, one recorded transaction per step, and
+    recomputes afterwards. Use ``get_undo_state`` first to see what is
+    available. Changes still inside an open transaction are not touched -- that
+    is ``execute_code``'s ``rollback`` territory -- and a document with
+    ``UndoMode`` off records nothing to revert.
+
+    This is a mutation: it moves the document, and FreeCAD's undo does not
+    cover every operation (object type changes and some document-level
+    settings are not recorded), so verify the result rather than assuming it.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        steps: How many recorded steps to undo (1-50, default 1).
+    """
+    return undo_operation(get_freecad_connection(), doc_name, steps)
+
+
+@tool
+def redo(
+    ctx: Context,
+    doc_name: str,
+    steps: int = 1,
+) -> list[TextContent]:
+    """Redo changes that were undone, forward again.
+
+    The inverse of ``undo``: re-applies steps from the redo history and
+    recomputes afterwards.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        steps: How many recorded steps to redo (1-50, default 1).
+    """
+    return redo_operation(get_freecad_connection(), doc_name, steps)
 
 
 @tool

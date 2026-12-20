@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [Unreleased]
+
+### Added
+
+- Undo/redo of committed document changes: `get_undo_state` (undo/redo capacity, recent entry labels, whether the document records undo and whether a transaction is open), `undo` and `redo` (walk FreeCAD's undo history, one recorded transaction per step, then recompute). FreeCAD records history per transaction, so one step can revert several objects at once, and the reported label is FreeCAD's own. The tools refuse to run across an open transaction or on a document with `UndoMode` off instead of reporting a silent no-op, and a multi-step call that fails part-way reports how many steps it applied.
+
+### Changed
+
+- RPC protocol version bumped to 19 (three new methods); `undo`/`redo` are scoped like the other mutations and stay confined to the listener's own documents in restricted mode, while `get_undo_state` is read-only.
+
 ## [0.8.6] - 2026-12-08
 
 ### Added

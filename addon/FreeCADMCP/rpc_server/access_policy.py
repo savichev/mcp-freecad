@@ -86,6 +86,11 @@ SCOPED_METHODS = {
     # Protocol 18: the practical batch reads the model and writes export files
     # (DXF/BOM) without touching the document, scoped like measurement.
     "export_dxf", "check_interference", "export_bom", "inspect_model",
+    # Protocol 19: undo/redo walk FreeCAD's own undo history. They are
+    # mutations, but unlike the geometry-creating family they move a document
+    # back towards an earlier state rather than past one, so they stay scoped
+    # and require_mutable still confines them to this listener's documents.
+    "get_undo_state", "undo", "redo",
 }
 
 

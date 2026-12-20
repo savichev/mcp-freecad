@@ -48,6 +48,8 @@ from rpc_server.stdout_capture import capture_stdout
 from rpc_server.script_state import ScriptState
 from rpc_server.access_policy import AccessPolicy, BLOCKED_METHODS, SCOPED_METHODS, denied
 from rpc_server.script_transaction import ScriptTransaction
+from rpc_server.undo_history import get_undo_state as _get_undo_state
+from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
 from rpc_server.view_manager import get_displayed_3d_view, save_active_screenshot
 from rpc_server.drawings import (
@@ -472,6 +474,39 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._inspect_model_gui(doc_name),
             operation_name="inspect_model",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def get_undo_state(self, doc_name: str) -> dict[str, Any]:
+        """Report the document's undo/redo capacity and recent entry labels."""
+        self._require_method("get_undo_state")
+        res = self._dispatch_gui(
+            lambda: self._get_undo_state_gui(doc_name),
+            operation_name="get_undo_state",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def undo(self, doc_name: str, steps: int = 1) -> dict[str, Any]:
+        """Undo committed changes; FreeCAD records one entry per transaction."""
+        self._require_method("undo")
+        res = self._dispatch_gui(
+            lambda: self._undo_gui(doc_name, steps, "undo"),
+            operation_name="undo",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def redo(self, doc_name: str, steps: int = 1) -> dict[str, Any]:
+        """Redo changes that were undone."""
+        self._require_method("redo")
+        res = self._dispatch_gui(
+            lambda: self._undo_gui(doc_name, steps, "redo"),
+            operation_name="redo",
         )
         if isinstance(res, dict):
             return res
@@ -940,6 +975,25 @@ class FreeCADRPC:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         self._policy.require_document(doc)
         return _inspect_model(doc)
+
+    def _get_undo_state_gui(self, doc_name: str):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _get_undo_state(doc)
+
+    def _undo_gui(self, doc_name: str, steps: int, direction: str):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # Undo reverts committed changes, which is a mutation like edit_object;
+        # require_mutable also keeps a restricted listener inside its own
+        # documents and primitive-only invariant.
+        self._policy.require_mutable(doc)
+        return _undo_document(doc, steps) if direction == "undo" else _redo_document(doc, steps)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

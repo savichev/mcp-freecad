@@ -53,6 +53,9 @@
 | `check_interference` | Report overlapping object pairs with shared volume and minimum distance. |
 | `export_bom` | Collect the document's solids into a bill of materials and write a CSV. |
 | `inspect_model` | Read-only model report: objects, volumes, bounding boxes, interference. |
+| `get_undo_state` | Report a document's undo/redo capacity and its most recent entries. |
+| `undo` | Undo committed changes, walking FreeCAD's undo history back. |
+| `redo` | Re-apply changes that were undone. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -326,6 +329,31 @@ every object with its type, volume, bounding box and validity flag, the
 interfering solid pairs, plus the drawing pages and FEM analyses present.
 `export_bom` collects the document's solids into a bill of materials (grouped
 by label, volumes summed) and writes it as a CSV on the FreeCAD machine.
+
+`get_undo_state` reports how many undo and redo steps a document has, the
+newest labels, whether the document records undo at all and whether a
+transaction is still open. `undo`/`redo` walk that history, one recorded
+transaction per step, and recompute afterwards. FreeCAD records history per
+transaction, so a single step can revert several objects at once; the label it
+reports is FreeCAD's own.
+
+Three limits are worth knowing before relying on `undo`:
+
+- It only reverts changes that are **already committed**. Work still inside an
+  open transaction is untouched — FreeCAD does not refuse an undo across one,
+  it records a half-applied step, so the tool refuses first and says so.
+  `execute_code(rollback=True)` is the tool for that case.
+- FreeCAD records history **per transaction**, and a document with `UndoMode`
+  off records nothing at all. A headless document starts with `UndoMode` off,
+  so drive headless edits through transactions or the history stays empty;
+  `get_undo_state` reports this rather than letting an empty history look like
+  "nothing happened yet".
+- FreeCAD's undo does not cover everything: object type changes and some
+  document-level settings are not recorded. Verify the result instead of
+  assuming it was restored.
+
+A multi-step call that fails part-way reports how many steps it did apply, so a
+partial rollback is never mistaken for a no-op.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

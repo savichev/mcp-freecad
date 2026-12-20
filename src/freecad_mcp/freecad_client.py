@@ -552,3 +552,15 @@ class FreeCADConnection:
     def inspect_model(self, doc_name: str) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.inspect_model(doc_name)
+
+    def get_undo_state(self, doc_name: str) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.get_undo_state(doc_name)
+
+    def undo(self, doc_name: str, steps: int = 1) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.undo(doc_name, steps)
+
+    def redo(self, doc_name: str, steps: int = 1) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.redo(doc_name, steps)

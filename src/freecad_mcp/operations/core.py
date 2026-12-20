@@ -1613,3 +1613,75 @@ def measure_angle_operation(
     except Exception as e:
         logger.error(f"Failed to measure angle: {str(e)}")
         return error_response(f"Failed to measure angle: {str(e)}")
+
+
+def get_undo_state_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+) -> ToolResponse:
+    try:
+        res = freecad.get_undo_state(doc_name)
+        if res.get("success"):
+            return json_response({
+                "summary": (
+                    f"Document '{res.get('document')}': {res.get('undo_count')} undo "
+                    f"and {res.get('redo_count')} redo step(s) available"
+                    + ("" if res.get("undo_recorded") else
+                       " (undo is not being recorded: UndoMode is off)").rstrip() + "."
+                ),
+                **res,
+            })
+        return ErrorResponse(json_response({
+            "summary": f"Undo state unavailable: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to read undo state: {str(e)}")
+        return error_response(f"Failed to read undo state: {str(e)}")
+
+
+def undo_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    steps: int,
+) -> ToolResponse:
+    try:
+        res = freecad.undo(doc_name, steps)
+        return _step_response(res, "undo", "Undid")
+    except Exception as e:
+        logger.error(f"Failed to undo: {str(e)}")
+        return error_response(f"Failed to undo: {str(e)}")
+
+
+def redo_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    steps: int,
+) -> ToolResponse:
+    try:
+        res = freecad.redo(doc_name, steps)
+        return _step_response(res, "redo", "Redid")
+    except Exception as e:
+        logger.error(f"Failed to redo: {str(e)}")
+        return error_response(f"Failed to redo: {str(e)}")
+
+
+def _step_response(res: dict[str, Any], direction: str, verb: str) -> ToolResponse:
+    """Report a partial undo as partial: the steps applied are what matters."""
+    applied = res.get("steps_applied", 0)
+    labels = res.get("applied_labels", [])
+    detail = ", ".join(reversed(labels)) if labels else "no named step"
+    if res.get("success"):
+        return json_response({
+            "summary": (
+                f"{verb} {applied} step(s) in '{res.get('document')}': {detail}. "
+                f"{res.get('state_after', {}).get('undo_count', '?')} undo step(s) remain."
+            ),
+            **res,
+        })
+    # A step that failed midway left the document changed; say so explicitly
+    # rather than reporting the whole call as a no-op.
+    summary = f"{direction.capitalize()} failed: {res.get('error')}"
+    if applied:
+        summary += f" {applied} step(s) were already applied: {detail}."
+    return ErrorResponse(json_response({"summary": summary, **res}))

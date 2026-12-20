@@ -33,7 +33,9 @@ from typing import Any
 # FEM analysis: statistics, safety factor, optional CSV export).
 # Protocol 18 adds the practical batch: export_dxf, check_interference,
 # export_bom and inspect_model (read-only model tools and file exports).
-PROTOCOL_VERSION = 18
+# Protocol 19 adds undo/redo of committed changes: get_undo_state, undo and
+# redo walk FreeCAD's per-transaction undo history through the RPC interface.
+PROTOCOL_VERSION = 19
 
 try:
     __version__ = version("freecad-mcp")
