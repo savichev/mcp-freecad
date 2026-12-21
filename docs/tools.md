@@ -60,6 +60,8 @@
 | `bind_expressions` | Bind object properties to FreeCAD expressions, atomically. |
 | `regenerate` | Recompute the document so spreadsheet-driven geometry refreshes. |
 | `diff_design` | Preview a design-table change and report the geometric deltas. |
+| `diff_models` | Compare a document against another document or an FCStd file. |
+| `validate_drawing` | Run read-only drawing checks: off-page and overlapping views, orphans, stale dimensions, empty title fields, BOM drift. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -386,6 +388,16 @@ reflect the current parameters; neither document is modified. The reference is
 the "before" state: `volume_before` is measured on it and `volume_after` on
 the compared document. Comparing against a file is filesystem access and stays
 out of restricted mode, like `import_file`.
+
+`validate_drawing` runs the checks a draughtsman makes by eye over TechDraw
+pages, without touching the document: views whose footprint falls outside the
+page, views whose footprints overlap, views left orphaned by a deleted source
+object, dimensions that no longer resolve or measure, title-block fields left
+empty, and BOM tables that no longer match the document's solids. Projected
+views are checked exactly — TechDraw view geometry is view-local, centred on
+the view origin, with the scale and rotation already applied — while
+annotations and spreadsheet tables fall back to a centre-point check. Pass
+`page` to check one page; every page is checked when it is omitted.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

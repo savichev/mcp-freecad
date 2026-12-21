@@ -100,6 +100,7 @@ from .operations import (
     set_placement_operation,
     set_spreadsheet_operation,
     solve_assembly_operation,
+    validate_drawing_operation,
 )
 from .prompt_text import ASSET_CREATION_STRATEGY
 from .responses import (
@@ -2897,6 +2898,29 @@ def diff_models(
         objects: Object names to compare (default: every object).
     """
     return diff_models_operation(get_freecad_connection(), doc_name, other_doc, file_path, objects)
+
+
+@tool
+def validate_drawing(
+    ctx: Context,
+    doc_name: str,
+    page: str | None = None,
+) -> list[TextContent]:
+    """Run read-only design-rule checks over a drawing page or every page.
+
+    Reports the issues a draughtsman would catch by eye: views falling
+    outside the page, overlapping view footprints, views whose source object
+    was deleted, dimensions that no longer resolve or measure, title-block
+    fields left empty, and BOM tables that no longer match the document's
+    solids. ``page`` optionally names one drawing page; every page is checked
+    when omitted. The document is recomputed first so pending changes settle;
+    nothing is modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        page: Drawing page name (default: every page).
+    """
+    return validate_drawing_operation(get_freecad_connection(), doc_name, page)
 
 
 @tool

@@ -40,7 +40,10 @@ from typing import Any
 # single source of truth for model geometry.
 # Protocol 21 adds diff_models: compare a document against another document
 # or an FCStd file and report the geometric deltas between the two states.
-PROTOCOL_VERSION = 21
+# Protocol 22 adds validate_drawing: read-only design-rule checks over
+# TechDraw drawing pages (off-page and overlapping views, orphan views,
+# stale dimensions, empty title fields, BOM drift).
+PROTOCOL_VERSION = 22
 
 try:
     __version__ = version("freecad-mcp")

@@ -14,10 +14,11 @@ upstream version they are based on.
 ### Added
 
 - `diff_models` — compare a document against another open document or an FCStd file loaded from disk and report what changed: per-object volume, bounding-box and placement deltas for objects present on both sides, plus added, removed and renamed lists. An added object whose geometry and type exactly match a removed one is reported as a rename instead of a deletion plus a creation. Both documents are recomputed first so the measurements reflect the current parameters; neither document is modified. The reference side is the "before" state, so `volume_before` is measured on the reference and `volume_after` on the compared document.
+- `validate_drawing` — read-only design-rule checks over TechDraw drawing pages: views falling outside the page, overlapping view footprints, views whose source object was deleted, dimensions that no longer resolve or measure, title-block fields left empty, and BOM tables that no longer match the document's solids. TechDraw view geometry is view-local, centred on the view origin, with the scale and rotation already applied, so projected views are checked exactly; annotation and spreadsheet views fall back to a centre-point check. One page or every page can be checked.
 
 ### Changed
 
-- RPC protocol version bumped to 21 (one new method). `diff_models` is scoped (read-only compare, like `regenerate`); loading a model file for comparison is filesystem access and is refused in restricted mode, like `import_file`.
+- RPC protocol version bumped to 22 (two new methods). `diff_models` is scoped (read-only compare, like `regenerate`); loading a model file for comparison is filesystem access and is refused in restricted mode, like `import_file`. `validate_drawing` is scoped too: the checks only read the pages, and the document is recomputed first so pending changes settle.
 
 ## [0.9.0] - 2026-12-21
 

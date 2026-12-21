@@ -1829,3 +1829,37 @@ def diff_models_operation(
     except Exception as e:
         logger.error(f"Failed to compare models: {str(e)}")
         return error_response(f"Failed to compare models: {str(e)}")
+
+
+def validate_drawing_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.validate_drawing(doc_name, page)
+        if res.get("success"):
+            pages_checked = res.get("pages_checked", 0)
+            issue_count = res.get("issue_count", 0)
+            if res.get("valid"):
+                summary = (
+                    f"Drawing validation passed: {pages_checked} page(s) "
+                    "checked, no issues found."
+                )
+            else:
+                parts = [
+                    f"{count} {kind}"
+                    for kind, count in sorted(res.get("summary", {}).items())
+                ]
+                summary = (
+                    f"Drawing validation found {issue_count} issue(s) across "
+                    f"{pages_checked} page(s): " + ", ".join(parts) + "."
+                )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Drawing validation failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to validate drawing: {str(e)}")
+        return error_response(f"Failed to validate drawing: {str(e)}")

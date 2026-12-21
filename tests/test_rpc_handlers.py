@@ -16,6 +16,8 @@ from test_rpc_concurrency import client, running_server
 
 # rpc_server.py loads the real design_table module, which imports
 # _coerce_value from rpc_server.sheets -- the fixture stub below must carry it.
+# The same applies to the real drawing_validation module, which imports
+# _collect_bom_rows from rpc_server.drawings.
 from rpc_server.sheets import _coerce_value as _real_coerce_value
 
 
@@ -74,6 +76,7 @@ def rpc_module(monkeypatch: pytest.MonkeyPatch) -> Iterator[types.ModuleType]:
                 add_bom=lambda *_args: None,
                 create_drawing_package=lambda *_args: None,
                 export_bom=lambda *_args: None,
+                _collect_bom_rows=lambda _doc, _items: [],
             ),
             "solids": types.SimpleNamespace(
                 boolean_operation=lambda *_args: None,

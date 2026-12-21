@@ -592,3 +592,9 @@ class FreeCADConnection:
     ) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.diff_models(doc_name, other_doc, file_path, objects)
+
+    def validate_drawing(
+        self, doc_name: str, page: str | None = None,
+    ) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.validate_drawing(doc_name, page)

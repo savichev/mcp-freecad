@@ -103,6 +103,10 @@ SCOPED_METHODS = {
     # settles them, like regenerate). Loading a model file is filesystem
     # access, so the GUI helper refuses file_path in restricted mode.
     "diff_models",
+    # Protocol 22: validate_drawing runs read-only design-rule checks over
+    # drawing pages -- it never modifies the document beyond the settling
+    # recompute, like regenerate and diff_models.
+    "validate_drawing",
 }
 
 

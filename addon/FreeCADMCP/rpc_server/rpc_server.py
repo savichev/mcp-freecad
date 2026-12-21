@@ -55,6 +55,7 @@ from rpc_server.design_table import (
     regenerate as _regenerate,
 )
 from rpc_server.model_diff import diff_models as _diff_models
+from rpc_server.drawing_validation import validate_drawing as _validate_drawing
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -577,6 +578,17 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._diff_models_gui(doc_name, other_doc, file_path, objects),
             operation_name="diff_models",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def validate_drawing(self, doc_name: str, page: str | None = None) -> dict[str, Any]:
+        """Run read-only design-rule checks over a drawing page or every page."""
+        self._require_method("validate_drawing")
+        res = self._dispatch_gui(
+            lambda: self._validate_drawing_gui(doc_name, page),
+            operation_name="validate_drawing",
         )
         if isinstance(res, dict):
             return res
@@ -1155,6 +1167,16 @@ class FreeCADRPC:
                     FreeCAD.closeDocument(loaded.Name)
                 except Exception:
                     pass
+
+    def _validate_drawing_gui(self, doc_name: str, page):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The checks only read the pages (a recompute settles them), so the
+        # lighter require_document guard applies.
+        self._policy.require_document(doc)
+        return _validate_drawing(doc, page)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

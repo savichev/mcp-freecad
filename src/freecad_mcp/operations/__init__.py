@@ -70,6 +70,7 @@ from .core import (
     set_placement_operation,
     set_spreadsheet_operation,
     solve_assembly_operation,
+    validate_drawing_operation,
 )
 
 __all__ = [
@@ -144,4 +145,5 @@ __all__ = [
     "set_placement_operation",
     "set_spreadsheet_operation",
     "solve_assembly_operation",
+    "validate_drawing_operation",
 ]
