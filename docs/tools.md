@@ -64,6 +64,7 @@
 | `validate_drawing` | Run read-only drawing checks: off-page and overlapping views, orphans, stale dimensions, empty title fields, BOM drift. |
 | `check_mesh` | Report mesh health: solidity, non-manifold facets, self-intersections, components. |
 | `repair_mesh` | Conservatively repair meshes: structural cleanup, non-manifold removal, hole filling. |
+| `heal_shape` | Diagnose and guarded-repair static shapes: validity, closedness, volume, area. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -413,6 +414,17 @@ open. The whole repair is one undoable transaction and reports per-object
 before/after statistics. Self-intersections are reported, never repaired:
 FreeCAD's fix deletes every facet involved in an intersection, which
 destroys overlapping bodies, so the check report is the safe output there.
+
+`heal_shape` diagnoses the document's static `Part::Feature` shapes --
+validity, closedness, topology counts, volume and area -- and repairs what
+it safely can. An invalid shape is offered OCCT's `fix` on a copy, and the
+repair is accepted only when it keeps the geometry: if faces, area or
+volume collapse, the repair is rejected and the original shape is kept
+(probing showed `fix` collapsing an unrepairable solid from five faces to
+one). Parametric features (`Part::Box`, booleans) are not healed -- their
+shapes regenerate from parameters on recompute -- and an open shell counts
+as a defect only inside a solid, since surface models are legitimately
+open.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

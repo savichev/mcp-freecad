@@ -111,6 +111,9 @@ SCOPED_METHODS = {
     # repair_mesh is a mutation confined by require_mutable in its GUI helper,
     # the same way edit_object and undo/redo are.
     "check_mesh", "repair_mesh",
+    # Protocol 24: heal_shape replaces shapes of static Part::Feature objects,
+    # so it is scoped like repair_mesh and confined by require_mutable too.
+    "heal_shape",
 }
 
 

@@ -607,3 +607,7 @@ class FreeCADConnection:
                     max_hole_edges: int = 1000) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.repair_mesh(doc_name, mesh, max_hole_edges)
+
+    def heal_shape(self, doc_name: str, shape: str | None = None) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.heal_shape(doc_name, shape)

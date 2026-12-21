@@ -1922,3 +1922,36 @@ def repair_mesh_operation(
     except Exception as e:
         logger.error(f"Failed to repair mesh: {str(e)}")
         return error_response(f"Failed to repair mesh: {str(e)}")
+
+
+def heal_shape_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    shape: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.heal_shape(doc_name, shape)
+        if res.get("success"):
+            checked = res.get("objects_healed", 0)
+            if res.get("healed"):
+                summary = (
+                    f"Shape healing passed: {checked} object(s) checked, "
+                    "all healthy."
+                )
+            else:
+                problems = [
+                    entry["name"] for entry in res.get("shapes", [])
+                    if not entry.get("healed")
+                ]
+                summary = (
+                    f"Shape healing found problems in {len(problems)} of "
+                    f"{checked} object(s): " + ", ".join(problems) + "."
+                )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Shape healing failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to heal shape: {str(e)}")
+        return error_response(f"Failed to heal shape: {str(e)}")

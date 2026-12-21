@@ -78,6 +78,7 @@ from .operations import (
     get_undo_state_operation,
     get_view_operation,
     ground_component_operation,
+    heal_shape_operation,
     import_file_operation,
     insert_part_from_library_operation,
     inspect_model_operation,
@@ -2972,6 +2973,31 @@ def repair_mesh(
     """
     return repair_mesh_operation(get_freecad_connection(), doc_name, mesh,
                                  max_hole_edges)
+
+
+@tool
+def heal_shape(
+    ctx: Context,
+    doc_name: str,
+    shape: str | None = None,
+) -> list[TextContent]:
+    """Diagnose and guarded-repair the document's static shapes.
+
+    Every ``Part::Feature`` shape (or the one named by ``shape``) is
+    diagnosed: validity, closedness, topology counts, volume and area. An
+    invalid shape is offered OCCT's ``fix`` on a copy, and the repair is
+    accepted only when it keeps the geometry -- faces, area and volume --
+    and rejected otherwise, in which case the original shape is kept and
+    the report says so. Parametric features (``Part::Box``, booleans, ...)
+    are not healed because their shapes regenerate from parameters on
+    recompute. Each object's entry carries before/after statistics and the
+    applied and rejected steps; the whole pass is one transaction.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        shape: Shape object name (default: every static shape).
+    """
+    return heal_shape_operation(get_freecad_connection(), doc_name, shape)
 
 
 @tool

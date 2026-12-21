@@ -47,7 +47,10 @@ from typing import Any
 # (solidity, non-manifold facets, self-intersections, components) and
 # conservative repair (structural cleanup, non-manifold removal, hole
 # filling); self-intersections are reported, not repaired.
-PROTOCOL_VERSION = 23
+# Protocol 24 adds heal_shape: diagnosis (validity, closedness, topology,
+# volume, area) and guarded repair of static Part::Feature shapes; OCCT's
+# fix runs only when the repaired copy preserves the geometry.
+PROTOCOL_VERSION = 24
 
 try:
     __version__ = version("freecad-mcp")

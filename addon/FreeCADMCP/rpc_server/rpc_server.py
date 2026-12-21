@@ -57,6 +57,7 @@ from rpc_server.design_table import (
 from rpc_server.model_diff import diff_models as _diff_models
 from rpc_server.drawing_validation import validate_drawing as _validate_drawing
 from rpc_server.mesh_repair import check_mesh as _check_mesh, repair_mesh as _repair_mesh
+from rpc_server.heal_shape import heal_shape as _heal_shape
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -613,6 +614,17 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._repair_mesh_gui(doc_name, mesh, max_hole_edges),
             operation_name="repair_mesh",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def heal_shape(self, doc_name: str, shape: str | None = None) -> dict[str, Any]:
+        """Diagnose and guarded-repair the document's static shapes."""
+        self._require_method("heal_shape")
+        res = self._dispatch_gui(
+            lambda: self._heal_shape_gui(doc_name, shape),
+            operation_name="heal_shape",
         )
         if isinstance(res, dict):
             return res
@@ -1221,6 +1233,16 @@ class FreeCADRPC:
         # guard applies -- like edit_object and undo/redo.
         self._policy.require_mutable(doc)
         return _repair_mesh(doc, mesh, max_hole_edges)
+
+    def _heal_shape_gui(self, doc_name: str, shape):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # Healing replaces shapes, so the full mutable guard applies -- like
+        # edit_object and repair_mesh.
+        self._policy.require_mutable(doc)
+        return _heal_shape(doc, shape)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,
