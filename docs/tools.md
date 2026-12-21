@@ -62,6 +62,8 @@
 | `diff_design` | Preview a design-table change and report the geometric deltas. |
 | `diff_models` | Compare a document against another document or an FCStd file. |
 | `validate_drawing` | Run read-only drawing checks: off-page and overlapping views, orphans, stale dimensions, empty title fields, BOM drift. |
+| `check_mesh` | Report mesh health: solidity, non-manifold facets, self-intersections, components. |
+| `repair_mesh` | Conservatively repair meshes: structural cleanup, non-manifold removal, hole filling. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -398,6 +400,19 @@ views are checked exactly — TechDraw view geometry is view-local, centred on
 the view origin, with the scale and rotation already applied — while
 annotations and spreadsheet tables fall back to a centre-point check. Pass
 `page` to check one page; every page is checked when it is omitted.
+
+`check_mesh` and `repair_mesh` report and fix the health of `Mesh::Feature`
+objects. `check_mesh` is read-only and reports per mesh the solidity,
+non-manifold facets, self-intersections, connected components, volume and
+bounding box; several connected components are reported but are not a defect
+-- an assembly mesh legitimately has them. `repair_mesh` runs structural
+cleanup first (duplicate points/facets, invalid indices, degenerations --
+no-ops on healthy meshes), then removes non-manifold facets when present and
+fills holes with at most `max_hole_edges` boundary edges when the mesh is
+open. The whole repair is one undoable transaction and reports per-object
+before/after statistics. Self-intersections are reported, never repaired:
+FreeCAD's fix deletes every facet involved in an intersection, which
+destroys overlapping bodies, so the check report is the safe output there.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

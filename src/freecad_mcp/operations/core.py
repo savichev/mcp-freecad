@@ -1863,3 +1863,62 @@ def validate_drawing_operation(
     except Exception as e:
         logger.error(f"Failed to validate drawing: {str(e)}")
         return error_response(f"Failed to validate drawing: {str(e)}")
+
+
+def check_mesh_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    mesh: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.check_mesh(doc_name, mesh)
+        if res.get("success"):
+            checked = res.get("objects_checked", 0)
+            if res.get("ok"):
+                summary = (
+                    f"Mesh check passed: {checked} object(s) checked, "
+                    "all healthy."
+                )
+            else:
+                problems = [
+                    entry["name"] for entry in res.get("objects", [])
+                    if not entry.get("ok")
+                ]
+                summary = (
+                    f"Mesh check found problems in {len(problems)} of "
+                    f"{checked} object(s): " + ", ".join(problems) + "."
+                )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Mesh check failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to check mesh: {str(e)}")
+        return error_response(f"Failed to check mesh: {str(e)}")
+
+
+def repair_mesh_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    mesh: str | None = None,
+    max_hole_edges: int = 1000,
+) -> ToolResponse:
+    try:
+        res = freecad.repair_mesh(doc_name, mesh, max_hole_edges)
+        if res.get("success"):
+            repaired = res.get("objects_repaired", 0)
+            fixed = sum(1 for entry in res.get("meshes", [])
+                        if entry.get("fixed"))
+            summary = (
+                f"Repaired {repaired} mesh object(s): {fixed} healthy now, "
+                f"{repaired - fixed} still need attention."
+            )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Mesh repair failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to repair mesh: {str(e)}")
+        return error_response(f"Failed to repair mesh: {str(e)}")

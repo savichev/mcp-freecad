@@ -598,3 +598,12 @@ class FreeCADConnection:
     ) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.validate_drawing(doc_name, page)
+
+    def check_mesh(self, doc_name: str, mesh: str | None = None) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.check_mesh(doc_name, mesh)
+
+    def repair_mesh(self, doc_name: str, mesh: str | None = None,
+                    max_hole_edges: int = 1000) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.repair_mesh(doc_name, mesh, max_hole_edges)

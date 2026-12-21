@@ -107,6 +107,10 @@ SCOPED_METHODS = {
     # drawing pages -- it never modifies the document beyond the settling
     # recompute, like regenerate and diff_models.
     "validate_drawing",
+    # Protocol 23: check_mesh only reads the meshes (like regenerate), while
+    # repair_mesh is a mutation confined by require_mutable in its GUI helper,
+    # the same way edit_object and undo/redo are.
+    "check_mesh", "repair_mesh",
 }
 
 

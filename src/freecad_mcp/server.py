@@ -37,6 +37,7 @@ from .operations import (
     cam_profile_operation,
     chamfer_operation,
     check_interference_operation,
+    check_mesh_operation,
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
@@ -93,6 +94,7 @@ from .operations import (
     diff_design_operation,
     diff_models_operation,
     regenerate_operation,
+    repair_mesh_operation,
     save_document_as_operation,
     save_document_operation,
     set_appearance_operation,
@@ -2921,6 +2923,55 @@ def validate_drawing(
         page: Drawing page name (default: every page).
     """
     return validate_drawing_operation(get_freecad_connection(), doc_name, page)
+
+
+@tool
+def check_mesh(
+    ctx: Context,
+    doc_name: str,
+    mesh: str | None = None,
+) -> list[TextContent]:
+    """Report the health of the document's meshes (read-only).
+
+    For every Mesh::Feature object (or the one named by ``mesh``) the report
+    covers solidity, non-manifold facets, self-intersections, connected
+    components, volume and bounding box. A mesh is healthy when it is solid
+    (no holes), has no non-manifold facets and no self-intersections; several
+    connected components are reported but are not a defect. The document is
+    recomputed first so pending changes settle; nothing is modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        mesh: Mesh object name (default: every mesh in the document).
+    """
+    return check_mesh_operation(get_freecad_connection(), doc_name, mesh)
+
+
+@tool
+def repair_mesh(
+    ctx: Context,
+    doc_name: str,
+    mesh: str | None = None,
+    max_hole_edges: int = 1000,
+) -> list[TextContent]:
+    """Conservatively repair the document's meshes in one transaction.
+
+    Structural cleanup (duplicate points/facets, invalid indices,
+    degenerations) always runs and is a no-op on healthy meshes;
+    non-manifold facets are removed when present, and holes with at most
+    ``max_hole_edges`` boundary edges are filled when the mesh is open.
+    Self-intersections are reported, not repaired -- FreeCAD's fix
+    deletes every facet involved, which destroys overlapping bodies. The
+    report carries before/after statistics per object, and the whole repair
+    is one undoable transaction.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        mesh: Mesh object name (default: every mesh in the document).
+        max_hole_edges: Maximum boundary edges a hole may have to be filled.
+    """
+    return repair_mesh_operation(get_freecad_connection(), doc_name, mesh,
+                                 max_hole_edges)
 
 
 @tool

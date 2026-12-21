@@ -56,6 +56,7 @@ from rpc_server.design_table import (
 )
 from rpc_server.model_diff import diff_models as _diff_models
 from rpc_server.drawing_validation import validate_drawing as _validate_drawing
+from rpc_server.mesh_repair import check_mesh as _check_mesh, repair_mesh as _repair_mesh
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -589,6 +590,29 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._validate_drawing_gui(doc_name, page),
             operation_name="validate_drawing",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def check_mesh(self, doc_name: str, mesh: str | None = None) -> dict[str, Any]:
+        """Report the health of the document's meshes (read-only)."""
+        self._require_method("check_mesh")
+        res = self._dispatch_gui(
+            lambda: self._check_mesh_gui(doc_name, mesh),
+            operation_name="check_mesh",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def repair_mesh(self, doc_name: str, mesh: str | None = None,
+                    max_hole_edges: int = 1000) -> dict[str, Any]:
+        """Conservatively repair the document's meshes in one transaction."""
+        self._require_method("repair_mesh")
+        res = self._dispatch_gui(
+            lambda: self._repair_mesh_gui(doc_name, mesh, max_hole_edges),
+            operation_name="repair_mesh",
         )
         if isinstance(res, dict):
             return res
@@ -1177,6 +1201,26 @@ class FreeCADRPC:
         # lighter require_document guard applies.
         self._policy.require_document(doc)
         return _validate_drawing(doc, page)
+
+    def _check_mesh_gui(self, doc_name: str, mesh):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The check only reads the meshes (a recompute settles the document),
+        # so the lighter require_document guard applies.
+        self._policy.require_document(doc)
+        return _check_mesh(doc, mesh)
+
+    def _repair_mesh_gui(self, doc_name: str, mesh, max_hole_edges):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # Repairing a mesh edits a non-primitive object, so the full mutable
+        # guard applies -- like edit_object and undo/redo.
+        self._policy.require_mutable(doc)
+        return _repair_mesh(doc, mesh, max_hole_edges)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

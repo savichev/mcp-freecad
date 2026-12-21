@@ -43,7 +43,11 @@ from typing import Any
 # Protocol 22 adds validate_drawing: read-only design-rule checks over
 # TechDraw drawing pages (off-page and overlapping views, orphan views,
 # stale dimensions, empty title fields, BOM drift).
-PROTOCOL_VERSION = 22
+# Protocol 23 adds check_mesh and repair_mesh: mesh health reporting
+# (solidity, non-manifold facets, self-intersections, components) and
+# conservative repair (structural cleanup, non-manifold removal, hole
+# filling); self-intersections are reported, not repaired.
+PROTOCOL_VERSION = 23
 
 try:
     __version__ = version("freecad-mcp")
