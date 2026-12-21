@@ -1790,3 +1790,42 @@ def diff_design_operation(
     except Exception as e:
         logger.error(f"Failed to diff design: {str(e)}")
         return error_response(f"Failed to diff design: {str(e)}")
+
+
+def diff_models_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    other_doc: str | None = None,
+    file_path: str | None = None,
+    objects: list[str] | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.diff_models(doc_name, other_doc, file_path, objects)
+        if res.get("success"):
+            reference = res.get("reference", {})
+            if reference.get("kind") == "file":
+                against = f"file '{reference.get('path')}'"
+            else:
+                against = f"document '{reference.get('name')}'"
+            summary_out = res.get("summary", {})
+            if res.get("identical"):
+                summary = f"'{res.get('document')}' is identical to {against}."
+            else:
+                parts = [
+                    f"{summary_out.get('changed', 0)} changed",
+                    f"{summary_out.get('added', 0)} added",
+                    f"{summary_out.get('removed', 0)} removed",
+                    f"{summary_out.get('renamed', 0)} renamed",
+                ]
+                summary = (
+                    f"Compared '{res.get('document')}' against {against}: "
+                    + ", ".join(parts) + "."
+                )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Model comparison failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to compare models: {str(e)}")
+        return error_response(f"Failed to compare models: {str(e)}")

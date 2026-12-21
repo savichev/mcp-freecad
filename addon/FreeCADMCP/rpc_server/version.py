@@ -47,4 +47,6 @@ __version__ = _read_version()
 # Protocol 20 adds the parametric design table: create_design_table,
 # bind_expressions, regenerate and diff_design turn a spreadsheet into the
 # single source of truth for model geometry.
-PROTOCOL_VERSION = 20
+# Protocol 21 adds diff_models: compare a document against another document
+# or an FCStd file and report the geometric deltas between the two states.
+PROTOCOL_VERSION = 21

@@ -375,6 +375,18 @@ call `regenerate` (or any tool that recomputes) afterwards. And FreeCAD clamps
 some values, so a negative length will not shrink a box below zero; `diff_design`
 reports the geometry that actually resulted, not the requested intent.
 
+`diff_models` compares the current state of a document against a reference —
+another open document, or an FCStd file loaded from disk — and reports what
+changed: volume, bounding-box and placement deltas for every object present on
+both sides, plus added, removed and renamed lists. An added object whose
+geometry and type exactly match a removed one is reported as a rename instead
+of a deletion plus a creation, so renaming a box does not read as two
+structural changes. Both documents are recomputed first so the measurements
+reflect the current parameters; neither document is modified. The reference is
+the "before" state: `volume_before` is measured on it and `volume_after` on
+the compared document. Comparing against a file is filesystem access and stays
+out of restricted mode, like `import_file`.
+
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`
 reports the angle in degrees between two objects: by default between the

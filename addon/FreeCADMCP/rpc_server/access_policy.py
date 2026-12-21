@@ -99,6 +99,10 @@ SCOPED_METHODS = {
     # Protocol 20: regenerate only recomputes the document -- no new objects,
     # no property writes -- so it stays scoped like the read-only family.
     "regenerate",
+    # Protocol 21: diff_models compares two documents read-only (a recompute
+    # settles them, like regenerate). Loading a model file is filesystem
+    # access, so the GUI helper refuses file_path in restricted mode.
+    "diff_models",
 }
 
 

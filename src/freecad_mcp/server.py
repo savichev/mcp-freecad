@@ -91,6 +91,7 @@ from .operations import (
     bind_expressions_operation,
     create_design_table_operation,
     diff_design_operation,
+    diff_models_operation,
     regenerate_operation,
     save_document_as_operation,
     save_document_operation,
@@ -2867,6 +2868,35 @@ def diff_design(
         objects: Object names to measure (default: every object with a shape).
     """
     return diff_design_operation(get_freecad_connection(), doc_name, changes, table, objects)
+
+
+@tool
+def diff_models(
+    ctx: Context,
+    doc_name: str,
+    other_doc: str | None = None,
+    file_path: str | None = None,
+    objects: list[str] | None = None,
+) -> list[TextContent]:
+    """Compare the document against another state and report what changed.
+
+    Compares ``doc_name`` against a second open document (``other_doc``) or
+    an FCStd file on the FreeCAD machine (``file_path``) -- exactly one of
+    the two. The reference side is the "before" state: every common object is
+    reported with volume/bounding-box/placement deltas and validity, plus
+    added/removed objects; an added object whose geometry and type exactly
+    match a removed one is reported as a rename instead. Both documents are
+    recomputed first so measurements reflect current parameters; neither is
+    otherwise modified. ``objects`` optionally limits the comparison to named
+    objects. Loading a file is refused in restricted mode.
+
+    Args:
+        doc_name: Name of the current (after) FreeCAD document.
+        other_doc: Name of the reference (before) open document.
+        file_path: Path to an FCStd file to load as the reference.
+        objects: Object names to compare (default: every object).
+    """
+    return diff_models_operation(get_freecad_connection(), doc_name, other_doc, file_path, objects)
 
 
 @tool

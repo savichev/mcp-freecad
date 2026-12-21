@@ -54,6 +54,7 @@ from rpc_server.design_table import (
     diff_design as _diff_design,
     regenerate as _regenerate,
 )
+from rpc_server.model_diff import diff_models as _diff_models
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -562,6 +563,20 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._diff_design_gui(doc_name, changes, table, objects),
             operation_name="diff_design",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def diff_models(
+        self, doc_name: str, other_doc: str | None = None,
+        file_path: str | None = None, objects: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Compare the document against another document or an FCStd file."""
+        self._require_method("diff_models")
+        res = self._dispatch_gui(
+            lambda: self._diff_models_gui(doc_name, other_doc, file_path, objects),
+            operation_name="diff_models",
         )
         if isinstance(res, dict):
             return res
@@ -1087,6 +1102,59 @@ class FreeCADRPC:
         # is a mutation, so it carries the full mutable guard.
         self._policy.require_mutable(doc)
         return _diff_design(doc, changes, table, objects)
+
+    def _diff_models_gui(self, doc_name: str, other_doc, file_path, objects):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # Comparing two open documents only reads them, so the lighter
+        # document guard applies; loading a model file is filesystem access
+        # and stays out of restricted mode like import_file.
+        self._policy.require_document(doc)
+        if other_doc is not None and file_path is not None:
+            raise ValueError("Provide either other_doc or file_path, not both.")
+        if other_doc is None and file_path is None:
+            raise ValueError(
+                "Provide other_doc (an open document) or file_path (an FCStd file)."
+            )
+        if other_doc is not None:
+            try:
+                other = FreeCAD.getDocument(other_doc)
+            except Exception as exc:
+                raise ValueError(f"Document '{other_doc}' not found.") from exc
+            if other.Name == doc.Name:
+                raise ValueError("The two documents must differ.")
+            self._policy.require_document(other)
+            return _diff_models(doc, other, objects)
+        if self._policy.restricted:
+            raise PermissionError(
+                "Loading a model file for comparison is disabled in restricted mode"
+            )
+        if not isinstance(file_path, str) or not file_path.strip():
+            raise ValueError("file_path must be a non-empty path")
+        path = file_path.strip()
+        already_open = set(FreeCAD.listDocuments())
+        try:
+            loaded = FreeCAD.openDocument(path)
+        except Exception as exc:
+            raise ValueError(f"Cannot open '{path}': {exc}") from exc
+        try:
+            if loaded.Name == doc.Name:
+                raise ValueError(
+                    f"The file's document name '{loaded.Name}' collides with "
+                    "the compared document."
+                )
+            result = _diff_models(doc, loaded, objects)
+            result["reference"] = {"kind": "file", "path": path,
+                                   "name": loaded.Name}
+            return result
+        finally:
+            if loaded.Name not in already_open:
+                try:
+                    FreeCAD.closeDocument(loaded.Name)
+                except Exception:
+                    pass
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

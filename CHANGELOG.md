@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [Unreleased]
+
+### Added
+
+- `diff_models` — compare a document against another open document or an FCStd file loaded from disk and report what changed: per-object volume, bounding-box and placement deltas for objects present on both sides, plus added, removed and renamed lists. An added object whose geometry and type exactly match a removed one is reported as a rename instead of a deletion plus a creation. Both documents are recomputed first so the measurements reflect the current parameters; neither document is modified. The reference side is the "before" state, so `volume_before` is measured on the reference and `volume_after` on the compared document.
+
+### Changed
+
+- RPC protocol version bumped to 21 (one new method). `diff_models` is scoped (read-only compare, like `regenerate`); loading a model file for comparison is filesystem access and is refused in restricted mode, like `import_file`.
+
 ## [0.9.0] - 2026-12-21
 
 ### Added
