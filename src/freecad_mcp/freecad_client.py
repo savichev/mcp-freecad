@@ -611,3 +611,7 @@ class FreeCADConnection:
     def heal_shape(self, doc_name: str, shape: str | None = None) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.heal_shape(doc_name, shape)
+
+    def audit_model(self, doc_name: str) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.audit_model(doc_name)

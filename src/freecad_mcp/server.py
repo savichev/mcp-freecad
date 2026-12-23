@@ -33,6 +33,7 @@ from .operations import (
     add_drawing_bom_operation,
     add_drawing_dimension_operation,
     add_drawing_section_operation,
+    audit_model_operation,
     boolean_operation_operation,
     cam_profile_operation,
     chamfer_operation,
@@ -2998,6 +2999,30 @@ def heal_shape(
         shape: Shape object name (default: every static shape).
     """
     return heal_shape_operation(get_freecad_connection(), doc_name, shape)
+
+
+@tool
+def audit_model(
+    ctx: Context,
+    doc_name: str,
+) -> list[TextContent]:
+    """Run every read-only validator over the document in one pass.
+
+    Aggregates shape diagnosis (validity, closedness, topology -- no
+    repair), mesh health (solidity, non-manifold facets,
+    self-intersections), drawing design rules, pairwise body interference
+    and a model overview into a single severity report. Findings are
+    ``error`` (the model is untrustworthy: invalid shapes,
+    self-intersecting meshes, interfering bodies), ``warning``
+    (suspicious but legitimate: open meshes and shells, drawing layout
+    problems) or ``info`` (empty title-block fields). The verdict is
+    ``pass``, ``warn`` or ``fail``; a failing sub-check is reported
+    instead of aborting the audit. Nothing is modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+    """
+    return audit_model_operation(get_freecad_connection(), doc_name)
 
 
 @tool

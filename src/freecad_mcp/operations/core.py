@@ -1955,3 +1955,36 @@ def heal_shape_operation(
     except Exception as e:
         logger.error(f"Failed to heal shape: {str(e)}")
         return error_response(f"Failed to heal shape: {str(e)}")
+
+
+def audit_model_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+) -> ToolResponse:
+    try:
+        res = freecad.audit_model(doc_name)
+        if res.get("success"):
+            verdict = res.get("verdict")
+            errors = res.get("error_count", 0)
+            warnings = res.get("warning_count", 0)
+            infos = res.get("info_count", 0)
+            if verdict == "pass":
+                summary = "Model audit passed: no issues found."
+            elif verdict == "warn":
+                summary = (
+                    f"Model audit passed with warnings: {warnings} "
+                    f"warning(s), {infos} info."
+                )
+            else:
+                summary = (
+                    f"Model audit failed: {errors} error(s), "
+                    f"{warnings} warning(s), {infos} info."
+                )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Model audit failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to audit model: {str(e)}")
+        return error_response(f"Failed to audit model: {str(e)}")

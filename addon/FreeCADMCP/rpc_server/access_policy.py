@@ -114,6 +114,10 @@ SCOPED_METHODS = {
     # Protocol 24: heal_shape replaces shapes of static Part::Feature objects,
     # so it is scoped like repair_mesh and confined by require_mutable too.
     "heal_shape",
+    # Protocol 25: audit_model only reads -- it aggregates the read-only
+    # validators (shape diagnosis without repair, mesh health, drawing rules,
+    # interference, overview) into one severity report, like regenerate.
+    "audit_model",
 }
 
 

@@ -58,6 +58,7 @@ from rpc_server.model_diff import diff_models as _diff_models
 from rpc_server.drawing_validation import validate_drawing as _validate_drawing
 from rpc_server.mesh_repair import check_mesh as _check_mesh, repair_mesh as _repair_mesh
 from rpc_server.heal_shape import heal_shape as _heal_shape
+from rpc_server.model_audit import audit_model as _audit_model
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -625,6 +626,17 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._heal_shape_gui(doc_name, shape),
             operation_name="heal_shape",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def audit_model(self, doc_name: str) -> dict[str, Any]:
+        """Run every read-only validator in one pass and report severity."""
+        self._require_method("audit_model")
+        res = self._dispatch_gui(
+            lambda: self._audit_model_gui(doc_name),
+            operation_name="audit_model",
         )
         if isinstance(res, dict):
             return res
@@ -1243,6 +1255,16 @@ class FreeCADRPC:
         # edit_object and repair_mesh.
         self._policy.require_mutable(doc)
         return _heal_shape(doc, shape)
+
+    def _audit_model_gui(self, doc_name: str):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The audit only reads (every check recomputes but changes no
+        # geometry), so the lighter require_document guard applies.
+        self._policy.require_document(doc)
+        return _audit_model(doc)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

@@ -65,6 +65,7 @@
 | `check_mesh` | Report mesh health: solidity, non-manifold facets, self-intersections, components. |
 | `repair_mesh` | Conservatively repair meshes: structural cleanup, non-manifold removal, hole filling. |
 | `heal_shape` | Diagnose and guarded-repair static shapes: validity, closedness, volume, area. |
+| `audit_model` | One-pass quality audit: shape diagnosis, mesh health, drawing rules, interference and an overview in one severity report. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -425,6 +426,15 @@ one). Parametric features (`Part::Box`, booleans) are not healed -- their
 shapes regenerate from parameters on recompute -- and an open shell counts
 as a defect only inside a solid, since surface models are legitimately
 open.
+
+`audit_model` runs every read-only validator over the document in one pass
+-- shape diagnosis (validity, closedness, topology, no repair), mesh
+health, drawing design rules, pairwise interference and a model overview --
+and aggregates the results into a single severity report. Findings are
+`error` (the model is untrustworthy), `warning` (suspicious but
+legitimate) or `info` (empty title-block fields), and the verdict is
+`pass`, `warn` or `fail`. A failing sub-check is reported as a finding
+instead of aborting the audit; nothing is modified.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

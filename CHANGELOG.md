@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [Unreleased]
+
+### Added
+
+- `audit_model` — one-pass quality audit over a whole document: shape diagnosis (validity, closedness, topology counts — no repair), mesh health (solidity, non-manifold facets, self-intersections), drawing design rules, pairwise body interference and a model overview are aggregated into a single severity report. Findings are `error` (the model is untrustworthy: invalid shapes, self-intersecting meshes, interfering bodies, unusable drawing pages), `warning` (suspicious but legitimate: open meshes and shells, drawing layout problems) or `info` (empty title-block fields), and the verdict is `pass`, `warn` or `fail`. A failing sub-check is reported as a finding instead of aborting the audit, and nothing is modified.
+
+### Changed
+
+- RPC protocol version bumped to 25 (one new method). `audit_model` is scoped read-only like `regenerate`: every validator it aggregates only reads, and the document is recomputed once up front so the checks see current geometry.
+
 ## [0.10.0] - 2026-12-23
 
 ### Added

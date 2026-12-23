@@ -59,4 +59,7 @@ __version__ = _read_version()
 # Protocol 24 adds heal_shape: diagnosis (validity, closedness, topology,
 # volume, area) and guarded repair of static Part::Feature shapes; OCCT's
 # fix runs only when the repaired copy preserves the geometry.
-PROTOCOL_VERSION = 24
+# Protocol 25 adds audit_model: a one-pass quality audit aggregating shape
+# diagnosis, mesh health, drawing design rules, interference and a model
+# overview into a severity report; read-only.
+PROTOCOL_VERSION = 25
