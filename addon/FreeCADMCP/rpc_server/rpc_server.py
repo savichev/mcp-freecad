@@ -52,6 +52,7 @@ from rpc_server.design_table import (
     bind_expressions as _bind_expressions,
     create_design_table as _create_design_table,
     diff_design as _diff_design,
+    parameter_study as _parameter_study,
     regenerate as _regenerate,
 )
 from rpc_server.model_diff import diff_models as _diff_models
@@ -567,6 +568,22 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._diff_design_gui(doc_name, changes, table, objects),
             operation_name="diff_design",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def parameter_study(
+        self, doc_name: str, mode: str, table: str | None = None,
+        variants: Any = None, parameter: str | None = None,
+        values: Any = None, objects: list[str] | None = None,
+    ) -> dict[str, Any]:
+        """Run design-table experiments and report geometric sensitivity."""
+        self._require_method("parameter_study")
+        res = self._dispatch_gui(
+            lambda: self._parameter_study_gui(
+                doc_name, mode, table, variants, parameter, values, objects),
+            operation_name="parameter_study",
         )
         if isinstance(res, dict):
             return res
@@ -1162,6 +1179,18 @@ class FreeCADRPC:
         # is a mutation, so it carries the full mutable guard.
         self._policy.require_mutable(doc)
         return _diff_design(doc, changes, table, objects)
+
+    def _parameter_study_gui(self, doc_name: str, mode: str, table, variants,
+                             parameter, values, objects):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # A study writes spreadsheet cells (restored afterwards), which is a
+        # mutation, so it carries the full mutable guard -- like diff_design.
+        self._policy.require_mutable(doc)
+        return _parameter_study(doc, mode, table, variants, parameter,
+                                values, objects)
 
     def _diff_models_gui(self, doc_name: str, other_doc, file_path, objects):
         try:

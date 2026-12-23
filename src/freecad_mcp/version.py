@@ -53,7 +53,10 @@ from typing import Any
 # Protocol 25 adds audit_model: a one-pass quality audit aggregating shape
 # diagnosis, mesh health, drawing design rules, interference and a model
 # overview into a severity report; read-only.
-PROTOCOL_VERSION = 25
+# Protocol 26 adds parameter_study: design-table experiments in one call --
+# named variants or a value sweep -- measuring each experiment's geometric
+# effect independently and restoring the table once at the end.
+PROTOCOL_VERSION = 26
 
 try:
     __version__ = version("freecad-mcp")

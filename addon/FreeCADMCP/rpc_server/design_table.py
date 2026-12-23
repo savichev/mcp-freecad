@@ -33,6 +33,10 @@ _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # baseline; OCCT volumes carry float noise well above exact equality.
 _RESTORE_TOLERANCE = 1e-6
 
+# A study runs one apply-measure cycle per experiment; the cap keeps a huge
+# sweep from pinning the GUI thread for minutes.
+_MAX_STUDIES = 100
+
 
 def _validate_identifier(value: Any, what: str) -> str:
     if not isinstance(value, str) or not _IDENTIFIER.match(value):
@@ -348,6 +352,185 @@ def diff_design(
         "table": sheet.Name,
         "changes": {alias: value for alias, _address, value in prepared},
         "objects": report,
+        "restored": not restore_mismatches,
+        "restore_mismatches": restore_mismatches,
+        "recompute_errors": recompute_errors,
+        "mutation_outcome": "completed" if not restore_mismatches else "cleanup_incomplete",
+    }
+
+
+def _study_experiments(
+    mode: str,
+    sheet: Any,
+    variants: list[Any] | None,
+    parameter: str | None,
+    values: list[Any] | None,
+) -> list[tuple[str, dict[str, Any]]]:
+    """Normalize the mode-specific input into (label, changes) experiments."""
+    if mode == "variants":
+        if not isinstance(variants, list) or not variants:
+            raise ValueError(
+                "variants must be a non-empty list of {name?, changes} objects"
+            )
+        experiments: list[tuple[str, dict[str, Any]]] = []
+        for index, variant in enumerate(variants, start=1):
+            if not isinstance(variant, dict):
+                raise ValueError(f"Variant {index} must be an object")
+            changes = variant.get("changes")
+            if not isinstance(changes, dict) or not changes:
+                raise ValueError(
+                    f"Variant {index}: 'changes' must be a non-empty "
+                    "{alias: value} object"
+                )
+            name = variant.get("name")
+            if name is not None and (not isinstance(name, str) or not name.strip()):
+                raise ValueError(f"Variant {index}: 'name' must be a non-empty string")
+            label = name.strip() if isinstance(name, str) else f"Variant {index}"
+            experiments.append((label, dict(changes)))
+        return experiments
+    if mode == "sweep":
+        if not isinstance(parameter, str) or not parameter:
+            raise ValueError("sweep mode requires a 'parameter' alias")
+        _validate_identifier(parameter, "Sweep parameter")
+        if sheet.getCellFromAlias(parameter) is None:
+            raise ValueError(
+                f"'{parameter}' is not a parameter of sheet '{sheet.Name}'."
+            )
+        if not isinstance(values, list) or not values:
+            raise ValueError("sweep mode requires a non-empty 'values' list")
+        return [(f"{parameter}={value}", {parameter: value}) for value in values]
+    raise ValueError("mode must be 'variants' or 'sweep'")
+
+
+def parameter_study(
+    doc: Any,
+    mode: str,
+    table: str | None = None,
+    variants: list[Any] | None = None,
+    parameter: str | None = None,
+    values: list[Any] | None = None,
+    objects: list[str] | None = None,
+) -> dict[str, Any]:
+    """Run design-table experiments and report the geometric sensitivity.
+
+    ``variants`` mode studies a list of named parameter changes; ``sweep``
+    mode varies a single parameter over ``values``. Every experiment is
+    independent -- all cells the study touches are reset to their baseline
+    before an experiment applies its own changes -- and the table is
+    restored exactly once at the end, so a long sweep pays one restore
+    instead of one per experiment. Per object each experiment reports the
+    volume before/after/delta, whether anything changed and the validity of
+    the resulting geometry; a failing experiment is recorded in its entry
+    and does not abort the study.
+    """
+    sheet = _require_sheet(doc, table)
+    experiments = _study_experiments(mode, sheet, variants, parameter, values)
+    if len(experiments) > _MAX_STUDIES:
+        raise ValueError(
+            f"a study runs at most {_MAX_STUDIES} experiments, got {len(experiments)}"
+        )
+
+    # Resolve every alias before touching the sheet, so an unknown parameter
+    # fails the whole study instead of half-running it.
+    addresses: dict[str, str] = {}
+    for _label, changes in experiments:
+        for alias in changes:
+            if alias not in addresses:
+                address = sheet.getCellFromAlias(alias)
+                if not address:
+                    raise ValueError(
+                        f"'{alias}' is not a parameter of sheet '{sheet.Name}'."
+                    )
+                addresses[alias] = address
+
+    if objects is None:
+        targets = [o for o in doc.Objects if getattr(o, "Shape", None) is not None]
+        if not targets:
+            raise ValueError(f"Document '{doc.Name}' has no objects with a shape.")
+    else:
+        targets = []
+        for name in objects:
+            obj = doc.getObject(name)
+            if obj is None:
+                raise ValueError(f"Object '{name}' not found in document '{doc.Name}'.")
+            targets.append(obj)
+
+    baseline = {obj.Name: _measure(obj) for obj in targets}
+    originals = {address: sheet.getContents(address)
+                 for address in addresses.values()}
+
+    studies: list[dict[str, Any]] = []
+    restore_mismatches: list[str] = []
+    recompute_errors: list[str] = []
+    try:
+        for label, changes in experiments:
+            prepared = [(alias, addresses[alias], _coerce_value(value))
+                        for alias, value in changes.items()]
+            entry: dict[str, Any] = {
+                "label": label,
+                "changes": {alias: value for alias, _address, value in prepared},
+                "objects": [],
+                "error": None,
+            }
+            try:
+                # Reset every study cell so experiments stay independent --
+                # an experiment only sets its own aliases -- then apply this
+                # experiment's changes.
+                for address, contents in originals.items():
+                    sheet.set(address, contents)
+                for alias, address, value in prepared:
+                    sheet.set(address, value)
+                sheet.recompute()
+                try:
+                    doc.recompute()
+                except Exception as exc:
+                    entry["error"] = f"recompute: {type(exc).__name__}: {exc}"
+                after = {obj.Name: _measure(obj) for obj in targets}
+                for obj in targets:
+                    before, moved = baseline[obj.Name], after[obj.Name]
+                    volume_before = before.get("volume")
+                    volume_after = moved.get("volume")
+                    delta = None
+                    if volume_before is not None and volume_after is not None:
+                        delta = volume_after - volume_before
+                    entry["objects"].append({
+                        "name": obj.Name,
+                        "changed": _changed(before, moved),
+                        "volume_before": volume_before,
+                        "volume_after": volume_after,
+                        "volume_delta": delta,
+                        "valid": moved.get("valid"),
+                    })
+            except Exception as exc:
+                entry["error"] = f"{type(exc).__name__}: {exc}"
+            studies.append(entry)
+    finally:
+        # Always put the table back, even if a study raised.
+        for address, contents in originals.items():
+            try:
+                sheet.set(address, contents)
+            except Exception as exc:
+                restore_mismatches.append(
+                    f"restore {address}: {type(exc).__name__}: {exc}")
+        sheet.recompute()
+        try:
+            doc.recompute()
+        except Exception as exc:
+            recompute_errors.append(
+                f"restore recompute: {type(exc).__name__}: {exc}")
+        restored = {obj.Name: _measure(obj) for obj in targets}
+        for name, before in baseline.items():
+            if (not _numbers_close(before.get("volume"), restored[name].get("volume"))
+                    or not _numbers_close(before.get("bbox"), restored[name].get("bbox"))):
+                restore_mismatches.append(
+                    f"{name}: geometry after restore differs from the baseline"
+                )
+
+    return {
+        "success": True,
+        "table": sheet.Name,
+        "mode": mode,
+        "studies": studies,
         "restored": not restore_mismatches,
         "restore_mismatches": restore_mismatches,
         "recompute_errors": recompute_errors,

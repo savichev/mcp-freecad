@@ -586,6 +586,15 @@ class FreeCADConnection:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.diff_design(doc_name, changes, table, objects)
 
+    def parameter_study(
+        self, doc_name: str, mode: str, table: str | None = None,
+        variants: list[Any] | None = None, parameter: str | None = None,
+        values: list[Any] | None = None, objects: list[str] | None = None,
+    ) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.parameter_study(doc_name, mode, table, variants,
+                                         parameter, values, objects)
+
     def diff_models(
         self, doc_name: str, other_doc: str | None = None,
         file_path: str | None = None, objects: list[str] | None = None,

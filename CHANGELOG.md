@@ -14,10 +14,11 @@ upstream version they are based on.
 ### Added
 
 - `audit_model` — one-pass quality audit over a whole document: shape diagnosis (validity, closedness, topology counts — no repair), mesh health (solidity, non-manifold facets, self-intersections), drawing design rules, pairwise body interference and a model overview are aggregated into a single severity report. Findings are `error` (the model is untrustworthy: invalid shapes, self-intersecting meshes, interfering bodies, unusable drawing pages), `warning` (suspicious but legitimate: open meshes and shells, drawing layout problems) or `info` (empty title-block fields), and the verdict is `pass`, `warn` or `fail`. A failing sub-check is reported as a finding instead of aborting the audit, and nothing is modified.
+- `parameter_study` — design-table experiments in one call: `mode="variants"` studies a list of named parameter changes, `mode="sweep"` varies one parameter over a list of values. Every experiment is independent — all cells the study touches are reset to their baseline before an experiment applies its own changes, so values never leak between experiments — and the table is restored exactly once at the end instead of once per experiment. Per object each experiment reports the volume before/after/delta, whether anything changed and the resulting validity; a failing experiment is recorded in its entry and does not abort the study.
 
 ### Changed
 
-- RPC protocol version bumped to 25 (one new method). `audit_model` is scoped read-only like `regenerate`: every validator it aggregates only reads, and the document is recomputed once up front so the checks see current geometry.
+- RPC protocol version bumped to 26 (two new methods). `audit_model` is scoped read-only like `regenerate`: every validator it aggregates only reads, and the document is recomputed once up front so the checks see current geometry. `parameter_study` is blocked in restricted mode like the rest of the design-table family — its experiments write spreadsheet cells (restored afterwards), which is a mutation.
 
 ## [0.10.0] - 2026-12-23
 

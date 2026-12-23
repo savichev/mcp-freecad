@@ -66,6 +66,10 @@ BLOCKED_METHODS = {
     # them); both are advanced parametric tooling, blocked like the rest of
     # the spreadsheet/expression family. regenerate only settles the document.
     "create_design_table", "bind_expressions", "diff_design",
+    # Protocol 26: parameter_study runs design-table experiments (writing
+    # cells, then restoring them once), blocked like the rest of the
+    # parametric family.
+    "parameter_study",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",

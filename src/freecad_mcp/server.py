@@ -95,6 +95,7 @@ from .operations import (
     create_design_table_operation,
     diff_design_operation,
     diff_models_operation,
+    parameter_study_operation,
     regenerate_operation,
     repair_mesh_operation,
     save_document_as_operation,
@@ -2873,6 +2874,46 @@ def diff_design(
         objects: Object names to measure (default: every object with a shape).
     """
     return diff_design_operation(get_freecad_connection(), doc_name, changes, table, objects)
+
+
+@tool
+def parameter_study(
+    ctx: Context,
+    doc_name: str,
+    mode: Literal["variants", "sweep"],
+    table: str | None = None,
+    variants: list[dict[str, Any]] | None = None,
+    parameter: str | None = None,
+    values: list[Any] | None = None,
+    objects: list[str] | None = None,
+) -> list[TextContent]:
+    """Run design-table experiments and report the geometric sensitivity.
+
+    ``variants`` mode studies a list of named parameter changes -- each
+    ``{"name": ..., "changes": {alias: value}}`` -- and ``sweep`` mode
+    varies a single ``parameter`` over ``values``. Every experiment is
+    independent: all cells the study touches are reset to their baseline
+    before an experiment applies its own changes, so values never leak
+    between experiments. The table is restored exactly once at the end, so
+    a long sweep pays one restore instead of one per experiment. Per object
+    each experiment reports the volume before/after/delta, whether anything
+    changed and the validity of the resulting geometry; a failing experiment
+    is recorded in its entry and does not abort the study. ``table``
+    defaults to the document's only spreadsheet; ``objects`` defaults to
+    every object with a shape.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        mode: "variants" for named parameter changes, "sweep" to vary one
+            parameter over a list of values.
+        table: Spreadsheet name (default: the document's only spreadsheet).
+        variants: mode="variants": list of {name?, changes} objects.
+        parameter: mode="sweep": parameter alias to vary.
+        values: mode="sweep": values to vary the parameter over.
+        objects: Object names to measure (default: every object with a shape).
+    """
+    return parameter_study_operation(get_freecad_connection(), doc_name, mode,
+                                     table, variants, parameter, values, objects)
 
 
 @tool

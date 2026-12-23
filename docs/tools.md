@@ -66,6 +66,7 @@
 | `repair_mesh` | Conservatively repair meshes: structural cleanup, non-manifold removal, hole filling. |
 | `heal_shape` | Diagnose and guarded-repair static shapes: validity, closedness, volume, area. |
 | `audit_model` | One-pass quality audit: shape diagnosis, mesh health, drawing rules, interference and an overview in one severity report. |
+| `parameter_study` | Run design-table experiments: named variants or a value sweep, measured independently. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
@@ -380,6 +381,16 @@ Two things to know: FreeCAD refreshes expression-bound geometry only on a
 call `regenerate` (or any tool that recomputes) afterwards. And FreeCAD clamps
 some values, so a negative length will not shrink a box below zero; `diff_design`
 reports the geometry that actually resulted, not the requested intent.
+
+`parameter_study` runs design-table experiments instead of a single preview:
+`mode="variants"` studies a list of named parameter changes, `mode="sweep"`
+varies one parameter over a list of values. Every experiment is independent --
+all cells the study touches are reset to their baseline before an experiment
+applies its own changes, so values never leak between experiments -- and the
+table is restored exactly once at the end, so a long sweep pays one restore
+instead of one per experiment. Per object each experiment reports the volume
+before/after/delta and the resulting validity; a failing experiment is
+recorded in its entry and does not abort the study.
 
 `diff_models` compares the current state of a document against a reference —
 another open document, or an FCStd file loaded from disk — and reports what

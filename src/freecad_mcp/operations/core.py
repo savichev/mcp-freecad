@@ -1988,3 +1988,44 @@ def audit_model_operation(
     except Exception as e:
         logger.error(f"Failed to audit model: {str(e)}")
         return error_response(f"Failed to audit model: {str(e)}")
+
+
+def parameter_study_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    mode: str,
+    table: str | None = None,
+    variants: list[dict[str, Any]] | None = None,
+    parameter: str | None = None,
+    values: list[Any] | None = None,
+    objects: list[str] | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.parameter_study(doc_name, mode, table, variants,
+                                      parameter, values, objects)
+        if res.get("success"):
+            studies = res.get("studies", [])
+            failed = [s["label"] for s in studies if s.get("error")]
+            moved = sum(
+                1 for s in studies
+                if any(o.get("changed") for o in s.get("objects", []))
+            )
+            parts = [f"{len(studies)} experiment(s)", f"{moved} moved geometry"]
+            if failed:
+                parts.append(f"{len(failed)} failed")
+            if not res.get("restored"):
+                parts.append("restore incomplete")
+            if res.get("recompute_errors"):
+                parts.append("recompute errors")
+            summary = (
+                f"Parameter study ({res.get('mode')}) on '{res.get('table')}': "
+                + ", ".join(parts) + "."
+            )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Parameter study failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to run parameter study: {str(e)}")
+        return error_response(f"Failed to run parameter study: {str(e)}")
