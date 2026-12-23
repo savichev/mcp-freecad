@@ -69,6 +69,7 @@
 | `parameter_study` | Run design-table experiments: named variants or a value sweep, measured independently. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
+| `export_validate` | Round-trip export fidelity: export to a temp file, re-import, compare geometry. |
 | `get_spreadsheet` | Read spreadsheet cells with values, formulas and aliases. |
 | `set_spreadsheet` | Write spreadsheet cells, values or `=` formulas. |
 | `set_expression` | Bind an object property to a FreeCAD expression (parametric design). |
@@ -466,6 +467,17 @@ objects and also mesh Part shapes automatically (linear deflection 0.1 mm).
 `format` overrides the extension inferred from the path. Both tools report the
 file path and size; the files live on the FreeCAD machine, not on the MCP
 client.
+
+`export_validate` checks that an export pipeline is trustworthy: every
+selected object is exported to a temporary file and imported back into a
+scratch document, then compared against the original -- volume, solid count,
+bounding box and validity for STEP/BREP, volume for STL/OBJ/3MF. CAD files
+are read back with `Part.insert` so a multi-solid compound returns
+one-for-one; IGES is rejected because the format does not reliably preserve
+solids. Tolerances default to 0.5% for CAD (round-trips are exact to machine
+precision) and 5% for meshes (tessellation error grows for small curved
+parts); the scratch document and the temporary files are cleaned up, and the
+original document is not modified.
 
 `dxf_to_solid` turns a DXF drawing into 3D geometry: connected edges form
 contours, closed contours become faces (nested faces are subtracted as holes),

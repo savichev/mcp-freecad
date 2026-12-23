@@ -65,4 +65,8 @@ __version__ = _read_version()
 # Protocol 26 adds parameter_study: design-table experiments in one call --
 # named variants or a value sweep -- measuring each experiment's geometric
 # effect independently and restoring the table once at the end.
-PROTOCOL_VERSION = 26
+# Protocol 27 adds export_validate: round-trip export fidelity validation --
+# export objects to temporary STEP/BREP/STL/OBJ/3MF files, re-import them
+# into a scratch document and compare volume, solid count, bounding box and
+# validity against the original; filesystem access, blocked in restricted mode.
+PROTOCOL_VERSION = 27

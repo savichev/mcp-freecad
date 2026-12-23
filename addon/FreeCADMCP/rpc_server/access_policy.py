@@ -70,6 +70,10 @@ BLOCKED_METHODS = {
     # cells, then restoring them once), blocked like the rest of the
     # parametric family.
     "parameter_study",
+    # Protocol 27: export_validate round-trips objects through temporary
+    # files, which is filesystem access, blocked like export_objects and
+    # import_file.
+    "export_validate",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",

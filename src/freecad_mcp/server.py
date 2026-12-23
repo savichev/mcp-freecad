@@ -64,6 +64,7 @@ from .operations import (
     export_drawing_operation,
     export_dxf_operation,
     export_objects_operation,
+    export_validate_operation,
     fem_mesh_operation,
     fem_results_operation,
     fillet_operation,
@@ -1399,6 +1400,43 @@ def export_objects(
         A message with the exported file path, format and size, or the error.
     """
     return export_objects_operation(get_freecad_connection(), doc_name, obj_names, path, fmt)
+
+
+@tool
+def export_validate(
+    ctx: Context,
+    doc_name: str,
+    objects: list[str] | None = None,
+    formats: list[str] | None = None,
+    cad_tolerance_percent: float = 0.5,
+    mesh_tolerance_percent: float = 5.0,
+) -> list[TextContent]:
+    """Round-trip objects through export and import to verify fidelity.
+
+    Every selected object is exported to a temporary file and imported back
+    into a scratch document, then compared against the original: volume,
+    solid count, bounding box and validity for CAD formats (``step``,
+    ``stp``, ``brep``), volume for mesh formats (``stl``, ``obj``, ``3mf``).
+    A check passes when the volume stays within its tolerance
+    (``cad_tolerance_percent`` defaults to 0.5 -- CAD round-trips are exact
+    to machine precision; ``mesh_tolerance_percent`` defaults to 5.0 because
+    tessellation error grows for small curved parts) and the CAD structure
+    survives. ``objects`` defaults to every object with a shape or mesh (at
+    most 20); ``formats`` defaults to ``["step", "stl"]`` and a format that
+    does not apply to an object is skipped. IGES is rejected: the format does
+    not reliably preserve solids. The scratch document and the temporary
+    files are cleaned up; the original document is not modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        objects: Object names to check (default: every shape or mesh object).
+        formats: Export formats to round-trip (default: step and stl).
+        cad_tolerance_percent: Allowed volume deviation for CAD formats.
+        mesh_tolerance_percent: Allowed volume deviation for mesh formats.
+    """
+    return export_validate_operation(get_freecad_connection(), doc_name,
+                                     objects, formats, cad_tolerance_percent,
+                                     mesh_tolerance_percent)
 
 
 @tool

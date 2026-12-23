@@ -2029,3 +2029,40 @@ def parameter_study_operation(
     except Exception as e:
         logger.error(f"Failed to run parameter study: {str(e)}")
         return error_response(f"Failed to run parameter study: {str(e)}")
+
+
+def export_validate_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    objects: list[str] | None = None,
+    formats: list[str] | None = None,
+    cad_tolerance_percent: float = 0.5,
+    mesh_tolerance_percent: float = 5.0,
+) -> ToolResponse:
+    try:
+        res = freecad.export_validate(doc_name, objects, formats,
+                                      cad_tolerance_percent,
+                                      mesh_tolerance_percent)
+        if res.get("success"):
+            run = res.get("checks_run", 0)
+            failures = res.get("failures", [])
+            if res.get("ok"):
+                summary = (
+                    f"Export validation passed: {run} round-trip(s) within "
+                    "tolerance."
+                )
+            else:
+                labels = ", ".join(
+                    f"{c['object']} ({c['format']})" for c in failures)
+                summary = (
+                    f"Export validation found {len(failures)} of {run} "
+                    f"round-trip(s) outside tolerance: {labels}."
+                )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Export validation failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to validate export: {str(e)}")
+        return error_response(f"Failed to validate export: {str(e)}")

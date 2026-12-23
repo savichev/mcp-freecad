@@ -222,6 +222,15 @@ class FreeCADConnection:
     ) -> dict[str, Any]:
         return self._call("export_objects", doc_name, obj_names, path, fmt)
 
+    def export_validate(
+        self, doc_name: str, objects: list[str] | None = None,
+        formats: list[str] | None = None,
+        cad_tolerance_percent: float = 0.5,
+        mesh_tolerance_percent: float = 5.0,
+    ) -> dict[str, Any]:
+        return self._call("export_validate", doc_name, objects, formats,
+                          cad_tolerance_percent, mesh_tolerance_percent)
+
     def get_spreadsheet(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
         return self._call("get_spreadsheet", doc_name, sheet_name)
 

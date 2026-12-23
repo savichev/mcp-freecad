@@ -84,6 +84,7 @@ from rpc_server.file_transfer import (
     export_from as _export_objects_from,
     import_into as _import_file_into,
 )
+from rpc_server.export_validate import export_validate as _export_validate
 from rpc_server.measurements import (
     check_interference as _check_interference,
     interference_pairs as _interference_pairs,
@@ -1490,6 +1491,25 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def export_validate(
+        self, doc_name: str, objects: list[str] | None = None,
+        formats: list[str] | None = None,
+        cad_tolerance_percent: float = 0.5,
+        mesh_tolerance_percent: float = 5.0,
+    ) -> dict[str, Any]:
+        """Round-trip objects through export/import and verify fidelity."""
+        self._require_method("export_validate")
+        res = self._dispatch_gui(
+            lambda: self._export_validate_gui(
+                doc_name, objects, formats, cad_tolerance_percent,
+                mesh_tolerance_percent),
+            timeout=120,
+            operation_name="export_validate",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def get_spreadsheet(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
         """Read used cells, evaluated values, formulas and aliases."""
         self._require_method("get_spreadsheet")
@@ -1983,6 +2003,21 @@ class FreeCADRPC:
             f"'{result['path']}' via RPC.\n"
         )
         return result
+
+    def _export_validate_gui(
+        self, doc_name: str, objects, formats,
+        cad_tolerance_percent: float, mesh_tolerance_percent: float,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The round-trip writes temporary files on this machine, so
+        # restricted mode keeps it out like export_objects and import_file
+        # (the method is blocked before the helper runs); the original
+        # document itself is only read.
+        return _export_validate(doc, objects, formats, cad_tolerance_percent,
+                                mesh_tolerance_percent)
 
     def _get_spreadsheet_gui(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
         try:
