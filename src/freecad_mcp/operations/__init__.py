@@ -11,6 +11,7 @@ from .core import (
     chamfer_operation,
     check_interference_operation,
     check_mesh_operation,
+    check_printability_operation,
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
@@ -78,6 +79,7 @@ from .core import (
     set_expression_operation,
     set_placement_operation,
     set_spreadsheet_operation,
+    slice_model_operation,
     solve_assembly_operation,
     validate_drawing_operation,
 )
@@ -95,6 +97,7 @@ __all__ = [
     "chamfer_operation",
     "check_interference_operation",
     "check_mesh_operation",
+    "check_printability_operation",
     "close_document_operation",
     "create_array_operation",
     "create_assembly_operation",
@@ -162,6 +165,7 @@ __all__ = [
     "set_expression_operation",
     "set_placement_operation",
     "set_spreadsheet_operation",
+    "slice_model_operation",
     "solve_assembly_operation",
     "validate_drawing_operation",
 ]

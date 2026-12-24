@@ -2173,3 +2173,70 @@ def create_standard_part_operation(
     except Exception as e:
         logger.error(f"Failed to create standard part: {str(e)}")
         return error_response(f"Failed to create standard part: {str(e)}")
+
+
+def check_printability_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    object_names: list[str] | None = None,
+    overhang_angle: float = 45.0,
+    min_wall_thickness: float = 0.0,
+    max_thickness_samples: int = 120,
+) -> ToolResponse:
+    try:
+        res = freecad.check_printability(doc_name, object_names,
+                                         overhang_angle, min_wall_thickness,
+                                         max_thickness_samples)
+        if res.get("success"):
+            checked = res.get("objects_checked", 0)
+            verdict = res.get("verdict", "pass")
+            problems = [entry for entry in res.get("objects", [])
+                        if entry.get("verdict") != "pass"]
+            if not problems:
+                summary = (f"Printability check passed: {checked} object(s) "
+                           "checked, all ready.")
+            else:
+                detail = "; ".join(
+                    f"{entry['name']}: {entry.get('verdict')}"
+                    + (f" ({'; '.join(entry.get('findings', []))})"
+                       if entry.get("findings") else "")
+                    for entry in problems)
+                summary = (f"Printability check: {verdict} -- "
+                           f"{len(problems)} of {checked} object(s) need "
+                           f"attention: {detail}.")
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Printability check failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to check printability: {str(e)}")
+        return error_response(f"Failed to check printability: {str(e)}")
+
+
+def slice_model_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    object_name: str,
+    height: float,
+    fmt: str = "dxf",
+    path: str | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.slice_model(doc_name, object_name, height, fmt, path)
+        if res.get("success"):
+            summary = (
+                f"{res['format'].upper()} cross-section of "
+                f"'{res.get('object')}' at z={res.get('height'):g} written "
+                f"to '{res['path']}' ({res['size']} bytes): "
+                f"{res.get('wires')} wire(s), area "
+                f"{res.get('area', 0.0):.2f} mm2."
+            )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Cross-section slicing failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to slice model: {str(e)}")
+        return error_response(f"Failed to slice model: {str(e)}")

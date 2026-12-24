@@ -137,6 +137,10 @@ SCOPED_METHODS = {
     # validators (shape diagnosis without repair, mesh health, drawing rules,
     # interference, overview) into one severity report, like regenerate.
     "audit_model",
+    # Protocol 31: check_printability only measures the geometry (like
+    # check_mesh), while slice_model writes an export file without touching
+    # the document -- scoped like export_dxf.
+    "check_printability", "slice_model",
 }
 
 

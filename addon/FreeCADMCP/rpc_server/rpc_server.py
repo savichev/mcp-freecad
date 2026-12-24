@@ -62,6 +62,10 @@ from rpc_server.drawing_validation import validate_drawing as _validate_drawing
 from rpc_server.mesh_repair import check_mesh as _check_mesh, repair_mesh as _repair_mesh
 from rpc_server.heal_shape import heal_shape as _heal_shape
 from rpc_server.model_audit import audit_model as _audit_model
+from rpc_server.printability import (
+    check_printability as _check_printability,
+    slice_model as _slice_model,
+)
 from rpc_server.undo_history import get_undo_state as _get_undo_state
 from rpc_server.undo_history import redo as _redo_document, undo as _undo_document
 from rpc_server.version import PROTOCOL_VERSION, __version__ as ADDON_VERSION
@@ -658,6 +662,39 @@ class FreeCADRPC:
         res = self._dispatch_gui(
             lambda: self._audit_model_gui(doc_name),
             operation_name="audit_model",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def check_printability(self, doc_name: str,
+                           object_names: list[str] | None = None,
+                           overhang_angle: float = 45.0,
+                           min_wall_thickness: float = 0.0,
+                           max_thickness_samples: int = 120) -> dict[str, Any]:
+        """Assess whether the document's solids are ready for 3D printing."""
+        self._require_method("check_printability")
+        res = self._dispatch_gui(
+            lambda: self._check_printability_gui(
+                doc_name, object_names, overhang_angle, min_wall_thickness,
+                max_thickness_samples,
+            ),
+            operation_name="check_printability",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
+    def slice_model(self, doc_name: str, object_name: str, height: float,
+                    fmt: str = "dxf",
+                    path: str | None = None) -> dict[str, Any]:
+        """Cut one solid with a horizontal plane and export the section."""
+        self._require_method("slice_model")
+        res = self._dispatch_gui(
+            lambda: self._slice_model_gui(doc_name, object_name, height,
+                                          fmt, path),
+            timeout=120,
+            operation_name="slice_model",
         )
         if isinstance(res, dict):
             return res
@@ -1326,6 +1363,32 @@ class FreeCADRPC:
         # geometry), so the lighter require_document guard applies.
         self._policy.require_document(doc)
         return _audit_model(doc)
+
+    def _check_printability_gui(self, doc_name: str,
+                                object_names: list[str] | None,
+                                overhang_angle: float,
+                                min_wall_thickness: float,
+                                max_thickness_samples: int):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The check only measures (a recompute settles the document), so the
+        # lighter require_document guard applies.
+        self._policy.require_document(doc)
+        return _check_printability(doc, object_names, overhang_angle,
+                                   min_wall_thickness, max_thickness_samples)
+
+    def _slice_model_gui(self, doc_name: str, object_name: str, height: float,
+                         fmt: str, path: str | None):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # The slice writes an export file without touching the document,
+        # scoped like export_dxf.
+        self._policy.require_document(doc)
+        return _slice_model(doc, object_name, height, fmt, path)
 
     def _create_joint_gui(self, doc_name: str, name: str, joint_type: str,
                           reference1: Any, reference2: Any,

@@ -82,4 +82,8 @@ __version__ = _read_version()
 # centre-to-centre distances), every created dimension verified against its
 # planned value; blocked in restricted mode like the rest of the drawing
 # family.
-PROTOCOL_VERSION = 30
+# Protocol 31 adds check_printability and slice_model: 3D-print readiness
+# analysis (mesh health, bed contact, overhangs, sampled wall thickness) and
+# exact horizontal cross-sections exported as hand-written DXF/SVG; both are
+# read-only for the document and scoped like the export/measurement family.
+PROTOCOL_VERSION = 31

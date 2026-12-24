@@ -657,3 +657,23 @@ class FreeCADConnection:
     def audit_model(self, doc_name: str) -> dict[str, Any]:
         with self._make_proxy(self._timeout) as proxy:
             return proxy.audit_model(doc_name)
+
+    def check_printability(
+        self, doc_name: str,
+        object_names: list[str] | None = None,
+        overhang_angle: float = 45.0,
+        min_wall_thickness: float = 0.0,
+        max_thickness_samples: int = 120,
+    ) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.check_printability(
+                doc_name, object_names, overhang_angle, min_wall_thickness,
+                max_thickness_samples,
+            )
+
+    def slice_model(
+        self, doc_name: str, object_name: str, height: float,
+        fmt: str = "dxf", path: str | None = None,
+    ) -> dict[str, Any]:
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.slice_model(doc_name, object_name, height, fmt, path)

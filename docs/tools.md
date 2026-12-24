@@ -69,6 +69,8 @@
 | `repair_mesh` | Conservatively repair meshes: structural cleanup, non-manifold removal, hole filling. |
 | `heal_shape` | Diagnose and guarded-repair static shapes: validity, closedness, volume, area. |
 | `audit_model` | One-pass quality audit: shape diagnosis, mesh health, drawing rules, interference and an overview in one severity report. |
+| `check_printability` | 3D-print readiness: mesh health, bed contact, overhangs beyond an angle, sampled wall thickness. |
+| `slice_model` | Cut a solid with a horizontal plane and export the exact cross-section as DXF or SVG. |
 | `parameter_study` | Run design-table experiments: named variants or a value sweep, measured independently. |
 | `cam_profile` | Create a CAM profile operation on a solid and post it to G-code. |
 | `export_objects` | Export document objects to STEP/IGES/BREP/STL/OBJ/3MF files. |
@@ -494,6 +496,24 @@ and aggregates the results into a single severity report. Findings are
 legitimate) or `info` (empty title-block fields), and the verdict is
 `pass`, `warn` or `fail`. A failing sub-check is reported as a finding
 instead of aborting the audit; nothing is modified.
+
+`check_printability` and `slice_model` cover the path from model to printer.
+`check_printability` tessellates every selected solid (or reads an existing
+mesh) and reports what a slicer cares about: mesh health, the bed contact
+area, the downward overhang area beyond `overhang_angle` degrees from
+vertical -- facets resting on the plate are excluded, so a flat bottom never
+counts -- and the sampled wall thickness (min/median/max) by inward ray
+marching from facet centroids, about 9 ms per sample, so
+`max_thickness_samples` bounds the cost. The verdict is `fail` for broken
+meshes or walls under `min_wall_thickness`, `warn` for overhangs, parts
+with no bed contact or multiple components, and `pass` otherwise.
+`slice_model` cuts one solid with a horizontal plane using
+`Part.Shape.slice` -- exact geometry, not a tessellation -- and writes the
+section wires as DXF (R12 line entities on a `SLICE` layer) or SVG
+(polylines, y-axis flipped for screen coordinates); nested wires are
+resolved with even-odd containment, so the reported area subtracts holes
+from the outline. Both are read-only for the document; the slice file is
+written on the FreeCAD machine.
 
 `measure_distance` reports the minimum distance between two object shapes plus
 the closest point pairs (a planar gap can yield several pairs). `measure_angle`

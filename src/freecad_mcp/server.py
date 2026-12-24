@@ -40,6 +40,7 @@ from .operations import (
     chamfer_operation,
     check_interference_operation,
     check_mesh_operation,
+    check_printability_operation,
     close_document_operation,
     create_array_operation,
     create_assembly_operation,
@@ -107,6 +108,7 @@ from .operations import (
     set_expression_operation,
     set_placement_operation,
     set_spreadsheet_operation,
+    slice_model_operation,
     solve_assembly_operation,
     validate_drawing_operation,
 )
@@ -3212,6 +3214,73 @@ def audit_model(
         doc_name: Name of the FreeCAD document.
     """
     return audit_model_operation(get_freecad_connection(), doc_name)
+
+
+@tool
+def check_printability(
+    ctx: Context,
+    doc_name: str,
+    object_names: list[str] | None = None,
+    overhang_angle: float = 45.0,
+    min_wall_thickness: float = 0.0,
+    max_thickness_samples: int = 120,
+) -> list[TextContent]:
+    """Assess whether the document's solids are ready for 3D printing.
+
+    Every selected object (at most 20; default: every object with a shape or
+    mesh) is tessellated -- or its existing mesh is used -- and reported on:
+    mesh health (solidity, non-manifold facets, self-intersections), the bed
+    contact area, the downward overhang area beyond ``overhang_angle``
+    degrees from vertical (facets resting on the plate are excluded), and
+    the sampled wall thickness (min/median/max) by inward ray marching from
+    facet centroids. The verdict is ``fail`` for broken meshes or walls
+    under ``min_wall_thickness``, ``warn`` for overhangs, parts with no bed
+    contact or multiple components, and ``pass`` otherwise. The document is
+    only recomputed, never modified.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        object_names: Objects to check (default: every geometry object).
+        overhang_angle: Overhang threshold in degrees from vertical (0-90).
+        min_wall_thickness: Minimum wall thickness in mm; 0 disables the check.
+        max_thickness_samples: Ray-cast samples per object (costs ~9 ms each).
+    """
+    return check_printability_operation(
+        get_freecad_connection(), doc_name, object_names, overhang_angle,
+        min_wall_thickness, max_thickness_samples,
+    )
+
+
+@tool
+def slice_model(
+    ctx: Context,
+    doc_name: str,
+    object_name: str,
+    height: float,
+    fmt: str = "dxf",
+    path: str | None = None,
+) -> list[TextContent]:
+    """Cut one solid with a horizontal plane and export the cross-section.
+
+    ``Part.Shape.slice`` returns the exact section wires at ``height`` (not
+    a tessellation); they are written as DXF (R12 LINE entities on a SLICE
+    layer) or SVG (polylines, y-axis flipped for screen coordinates). Nested
+    wires are resolved with even-odd containment, so the reported area
+    subtracts holes from the outline. ``path`` follows the usual rules:
+    absolute, document-relative, or omitted for a temporary file whose path
+    is reported back. The document is not modified; the file is written on
+    the machine running FreeCAD.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        object_name: Object with a Shape to cut.
+        height: Z height of the cutting plane in mm.
+        fmt: Output format, "dxf" or "svg".
+        path: Output file path; None writes a temporary file.
+    """
+    return slice_model_operation(
+        get_freecad_connection(), doc_name, object_name, height, fmt, path,
+    )
 
 
 @tool
