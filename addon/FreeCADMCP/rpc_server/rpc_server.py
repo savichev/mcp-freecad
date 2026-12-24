@@ -76,6 +76,7 @@ from rpc_server.drawings import (
     create_drawing_package as _create_drawing_package,
     export_bom as _export_bom,
 )
+from rpc_server.drawing_dimensions import auto_dimension as _auto_dimension
 from rpc_server.solids import (
     boolean_operation as _boolean_operation,
     fillet as _fillet,
@@ -1676,6 +1677,22 @@ class FreeCADRPC:
             return res
         return _err(res)
 
+    def auto_dimension(
+        self, doc_name: str, page_name: str, view_name: str,
+        overall: bool = True, diameters: bool = True, centers: bool = True,
+    ) -> dict[str, Any]:
+        """Dimension a TechDraw view automatically from its projected geometry."""
+        self._require_method("auto_dimension")
+        res = self._dispatch_gui(
+            lambda: self._auto_dimension_gui(
+                doc_name, page_name, view_name, overall, diameters, centers,
+            ),
+            operation_name="auto_dimension",
+        )
+        if isinstance(res, dict) and res.get("success"):
+            return res
+        return _err(res)
+
     def create_sketch(
         self, doc_name: str, name: str, geometry: list[Any],
         constraints: list[Any] | None = None, attachment: Any = None,
@@ -2216,6 +2233,17 @@ class FreeCADRPC:
             raise ValueError(f"Document '{doc_name}' not found.") from exc
         self._policy.require_document(doc)
         return _add_drawing_annotation(doc, page_name, text, x, y, text_size)
+
+    def _auto_dimension_gui(
+        self, doc_name: str, page_name: str, view_name: str,
+        overall: Any, diameters: Any, centers: Any,
+    ) -> dict[str, Any]:
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        self._policy.require_document(doc)
+        return _auto_dimension(doc, page_name, view_name, overall, diameters, centers)
 
     def _create_sketch_gui(
         self, doc_name: str, name: str, geometry: list[Any],

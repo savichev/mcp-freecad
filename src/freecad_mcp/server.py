@@ -223,6 +223,9 @@ RESTRICTED_TOOLS = frozenset({
     # expressions (advanced parametric tooling); regenerate stays visible as a
     # read-only document settle, mirroring the addon-side policy.
     "create_design_table", "bind_expressions", "diff_design",
+    # Protocol 30: auto_dimension places dimensions on a TechDraw view,
+    # hidden like the rest of the drawing family (add_drawing_dimension).
+    "auto_dimension",
 })
 _registered_tool_functions: dict[str, Callable[..., Any]] = {}
 _tools_restricted = False
@@ -1837,6 +1840,51 @@ def add_drawing_annotation(
     return add_drawing_annotation_operation(
         get_freecad_connection(),
         doc_name, page_name, text, x, y, text_size,
+    )
+
+
+@tool
+def auto_dimension(
+    ctx: Context,
+    doc_name: str,
+    page_name: str,
+    view_name: str,
+    overall: bool = True,
+    diameters: bool = True,
+    centers: bool = True,
+) -> list[TextContent]:
+    """Dimension a TechDraw view automatically from its projected geometry.
+
+    Plans the dimensions a draughtsman would place by hand and creates them
+    on the view: ``diameters`` on every full circle, ``overall`` width and
+    height (DistanceX/DistanceY) between the silhouette-extreme vertices and
+    ``centers`` centre-to-centre distances between consecutive circles
+    (sorted by centre). Each flag disables its group; at least one group is
+    usually kept on.
+
+    Every created dimension is verified against the value planned from the
+    view geometry (``getRawValue`` vs the projected measurement, scale-aware);
+    a dimension whose measured value disagrees is removed instead of being
+    published, and appears under ``skipped`` with the reason. Dimensions that
+    already exist on the view are skipped too, so repeating the call is
+    idempotent. Views whose silhouette extremes are not vertices (curved or
+    rounded outlines) skip the overall group rather than under-measure.
+
+    Args:
+        doc_name: The document containing the page.
+        page_name: The TechDraw::DrawPage holding the view.
+        view_name: The TechDraw::DrawViewPart to dimension.
+        overall: Dimension the overall width/height (default True).
+        diameters: Dimension every full circle (default True).
+        centers: Dimension centre-to-centre distances (default True).
+
+    Returns:
+        A message listing the created dimensions with their measured values
+        and every skipped group with its reason, or the error.
+    """
+    return auto_dimension_operation(
+        get_freecad_connection(),
+        doc_name, page_name, view_name, overall, diameters, centers,
     )
 
 

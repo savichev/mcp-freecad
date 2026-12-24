@@ -77,4 +77,9 @@ __version__ = _read_version()
 # references -- the tool infers a compatible joint type from the element
 # geometry, creates the joint and solves the assembly; solver-driven
 # modelling, blocked in restricted mode like the rest of the joint family.
-PROTOCOL_VERSION = 29
+# Protocol 30 adds auto_dimension: automatic dimensioning of a TechDraw
+# view from its projected geometry (circle diameters, overall width/height,
+# centre-to-centre distances), every created dimension verified against its
+# planned value; blocked in restricted mode like the rest of the drawing
+# family.
+PROTOCOL_VERSION = 30

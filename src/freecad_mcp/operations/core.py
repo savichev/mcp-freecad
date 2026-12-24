@@ -1163,6 +1163,52 @@ def add_drawing_annotation_operation(
         return error_response(f"Failed to add drawing annotation: {str(e)}")
 
 
+def auto_dimension_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    page_name: str,
+    view_name: str,
+    overall: bool = True,
+    diameters: bool = True,
+    centers: bool = True,
+) -> ToolResponse:
+    # Text-only: the dimensions live on a 2D drawing page, so a 3D viewport
+    # screenshot would not show them (see add_drawing_dimension_operation).
+    try:
+        res = freecad.auto_dimension(
+            doc_name, page_name, view_name, overall, diameters, centers,
+        )
+        if not res.get("success"):
+            return _failure(f"Failed to auto-dimension view: {res.get('error')}", res)
+        dimensions = res.get("dimensions", [])
+        skipped = res.get("skipped", [])
+        if dimensions:
+            parts = []
+            for dim in dimensions:
+                refs = "+".join(dim.get("references", []))
+                value = dim.get("value")
+                value_text = f" = {value:g}" if isinstance(value, (int, float)) else ""
+                parts.append(f"{dim.get('type')}({refs}){value_text}")
+            summary = (
+                f"Auto-dimensioned view '{res.get('view_name')}' on page "
+                f"'{res.get('page_name')}': " + "; ".join(parts) + "."
+            )
+        else:
+            summary = (
+                f"Auto-dimensioning view '{res.get('view_name')}' on page "
+                f"'{res.get('page_name')}' created no dimensions."
+            )
+        if skipped:
+            reasons = "; ".join(
+                f"{entry.get('group')}: {entry.get('reason')}" for entry in skipped
+            )
+            summary += f" Skipped: {reasons}."
+        return text_response(summary)
+    except Exception as e:
+        logger.error(f"Failed to auto-dimension view: {str(e)}")
+        return error_response(f"Failed to auto-dimension view: {str(e)}")
+
+
 def create_sketch_operation(
     freecad: FreeCADConnection,
     only_text_feedback: bool,

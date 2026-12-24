@@ -293,6 +293,12 @@ class FreeCADConnection:
         return self._call("add_drawing_annotation", doc_name, page_name, text,
                           x, y, text_size)
 
+    def auto_dimension(self, doc_name: str, page_name: str, view_name: str,
+                       overall: bool = True, diameters: bool = True,
+                       centers: bool = True) -> dict[str, Any]:
+        return self._call("auto_dimension", doc_name, page_name, view_name,
+                          overall, diameters, centers)
+
     def create_sketch(
         self, doc_name: str, name: str, geometry: list[Any],
         constraints: list[Any] | None = None, attachment: Any = None,

@@ -48,6 +48,7 @@
 | `add_drawing_annotation` | Add note/label annotations to a TechDraw page (multi-line splits per line). |
 | `add_drawing_section` | Add a TechDraw section view cut from an existing drawing view. |
 | `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
+| `auto_dimension` | Dimension a TechDraw view automatically: hole diameters, overall size, centre-to-centre distances. |
 | `import_file` | Import STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY files into a document. |
 | `dxf_to_solid` | Import a DXF file and extrude its closed regions into solids. |
 | `create_standard_part` | Generate standard parts (hex bolts, nuts, washers, spur gears, springs, bearings, I-beams) from reference dimension tables. |
@@ -222,6 +223,18 @@ of row objects with optional `position`/`name`/`quantity`/`volume` keys; when
 omitted, rows are collected from the document's solid objects (grouped by label,
 with quantities and summed volumes). The spreadsheet lives on the FreeCAD
 machine, like every other drawing object.
+
+`auto_dimension` dimensions a view automatically from its projected geometry.
+`diameters` places a Diameter dimension on every full circle, `overall` adds
+the width/height (DistanceX/DistanceY) between the silhouette-extreme vertices
+and `centers` chains centre-to-centre Distance dimensions between consecutive
+circles (sorted by centre); each group can be disabled with its flag. Every
+created dimension is verified against the value planned from the view geometry
+(`getRawValue` vs the projected measurement, scale-aware), and a mismatch
+removes the dimension instead of publishing a wrong number. Dimensions that
+already exist are skipped, so repeating the call is idempotent. Views whose
+silhouette extremes are not vertices (curved or rounded outlines) skip the
+overall group rather than under-measure.
 
 ## Solid modelling
 

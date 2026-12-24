@@ -82,6 +82,9 @@ BLOCKED_METHODS = {
     # from reference dimension tables, blocked like the rest of the
     # geometry-creating family (dxf_to_solid, cam_profile).
     "create_standard_part",
+    # Protocol 30: auto_dimension places dimensions on a TechDraw view,
+    # blocked like the rest of the drawing family (add_drawing_dimension).
+    "auto_dimension",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",
