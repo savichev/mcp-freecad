@@ -60,7 +60,11 @@ from typing import Any
 # export objects to temporary STEP/BREP/STL/OBJ/3MF files, re-import them
 # into a scratch document and compare volume, solid count, bounding box and
 # validity against the original; filesystem access, blocked in restricted mode.
-PROTOCOL_VERSION = 27
+# Protocol 28 adds create_standard_part: parametric standard-part generators
+# (hex bolts, nuts, washers, involute spur gears, compression springs,
+# ball-bearing envelopes, I-beams) built from reference dimension tables;
+# static non-primitive geometry, blocked in restricted mode.
+PROTOCOL_VERSION = 28
 
 try:
     __version__ = version("freecad-mcp")

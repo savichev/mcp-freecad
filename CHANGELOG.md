@@ -9,6 +9,16 @@ This project is a fork of [neka-nat/freecad-mcp](https://github.com/neka-nat/fre
 (MIT). Release notes below describe the changes this fork carries on top of the
 upstream version they are based on.
 
+## [Unreleased]
+
+### Added
+
+- `create_standard_part` — parametric standard-part generation: hex bolts, hex nuts and plain washers from `M5`..`M24` designations (ISO 4014/4017 heads, ISO 4032-style nut heights, DIN 125A washers as nominal reference tables, overridable with explicit parameters), true-involute spur gears (module, teeth, width, pressure angle, optional bore), helical compression springs (plain-ended helicoid sweeps), ball-bearing envelopes (two rings plus ball spheres on the pitch circle) and I-beam profiles. Parts are static `Part::Feature` geometry built along +Z; the reply reports the resolved parameters, volume, solid count and bounding box. Parameter errors are reported before any geometry work, and a failing generation leaves the document untouched.
+
+### Changed
+
+- RPC protocol version bumped to 28 (one new method). `create_standard_part` is blocked in restricted mode like the rest of the geometry-creating family (`dxf_to_solid`, `cam_profile`): generated parts are static non-primitive geometry.
+
 ## [0.11.0] - 2026-12-24
 
 ### Added

@@ -2066,3 +2066,29 @@ def export_validate_operation(
     except Exception as e:
         logger.error(f"Failed to validate export: {str(e)}")
         return error_response(f"Failed to validate export: {str(e)}")
+
+
+def create_standard_part_operation(
+    freecad: FreeCADConnection,
+    doc_name: str,
+    kind: str,
+    name: str = "StdPart",
+    size: str | None = None,
+    params: dict[str, Any] | None = None,
+) -> ToolResponse:
+    try:
+        res = freecad.create_standard_part(doc_name, kind, name, size, params)
+        if res.get("success"):
+            summary = (
+                f"Created {res.get('kind')} '{res.get('object')}' "
+                f"({res.get('volume_mm3')} mm3, "
+                f"{res.get('solids')} solid(s))."
+            )
+            return json_response({"summary": summary, **res})
+        return ErrorResponse(json_response({
+            "summary": f"Standard part creation failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to create standard part: {str(e)}")
+        return error_response(f"Failed to create standard part: {str(e)}")

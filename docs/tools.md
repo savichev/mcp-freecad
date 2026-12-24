@@ -49,6 +49,7 @@
 | `add_drawing_bom` | Add a bill-of-materials table to a drawing page. |
 | `import_file` | Import STEP/IGES/BREP/DXF/STL/OBJ/3MF/PLY files into a document. |
 | `dxf_to_solid` | Import a DXF file and extrude its closed regions into solids. |
+| `create_standard_part` | Generate standard parts (hex bolts, nuts, washers, spur gears, springs, bearings, I-beams) from reference dimension tables. |
 | `export_dxf` | Export document objects to a DXF file on the FreeCAD machine. |
 | `check_interference` | Report overlapping object pairs with shared volume and minimum distance. |
 | `export_bom` | Collect the document's solids into a bill of materials and write a CSV. |
@@ -237,6 +238,22 @@ its `Shape.Edges`), each validated against the real edge count. `radius`
 for a variable fillet/chamfer. Edge references are topological: if the base
 shape changes later, the treated edges may move or the feature may fail to
 recompute -- the reply carries that warning.
+
+## Standard parts
+
+`create_standard_part` generates fasteners and machine elements as static
+`Part::Feature` geometry from reference dimension tables: `hex_bolt`,
+`hex_nut` and `washer` take an `M5`..`M24` `size` whose ISO/DIN values act
+as defaults that `params` override (without a size, give the explicit
+dimensions); `spur_gear` builds a true-involute gear (`module`, `teeth`,
+`width`, optional `pressure_angle` and `bore`); `coil_spring` sweeps a
+plain-ended helical compression spring; `ball_bearing` produces a
+ring-and-ball envelope, not raceway-accurate geometry; `i_beam` extrudes an
+I-profile. The tables hold nominal reference values, not a substitute for
+the current standard revision -- pass explicit parameters when the exact
+dimensions matter. The reply reports the resolved parameters, volume, solid
+count and bounding box; a parameter error is reported before any geometry
+work, and a failing generation leaves the document untouched.
 
 ## CAM (G-code)
 

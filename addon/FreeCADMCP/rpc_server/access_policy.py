@@ -74,6 +74,10 @@ BLOCKED_METHODS = {
     # files, which is filesystem access, blocked like export_objects and
     # import_file.
     "export_validate",
+    # Protocol 28: standard parts are static non-primitive geometry built
+    # from reference dimension tables, blocked like the rest of the
+    # geometry-creating family (dxf_to_solid, cam_profile).
+    "create_standard_part",
 }
 SCOPED_METHODS = {
     "ping", "get_rpc_status", "get_task_status", "list_documents",

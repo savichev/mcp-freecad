@@ -26,6 +26,7 @@ from rpc_server.assembly_joints import (
 )
 from rpc_server.dxf_solid import dxf_to_solid as _dxf_to_solid
 from rpc_server.cam import cam_profile as _cam_profile
+from rpc_server.standard_parts import create_standard_part as _create_standard_part
 from rpc_server.gui_dispatch import (
     cleanup_waker,
     dispatch_to_gui,
@@ -739,6 +740,19 @@ class FreeCADRPC:
             return res
         return {"success": False, "error": str(res)}
 
+    def create_standard_part(self, doc_name: str, kind: str,
+                             name: str = "StdPart", size: str | None = None,
+                             params: dict[str, Any] | None = None) -> dict[str, Any]:
+        """Generate a standard part (bolt, nut, washer, gear, spring, bearing, beam)."""
+        self._require_method("create_standard_part")
+        res = self._dispatch_gui(
+            lambda: self._create_standard_part_gui(doc_name, kind, name, size, params),
+            operation_name="create_standard_part",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
     def execute_code_async(self, code: str) -> dict[str, Any]:
         """Start code execution in a background thread and return immediately.
 
@@ -1325,6 +1339,17 @@ class FreeCADRPC:
                          postprocessor: str, path: str | None):
         return _cam_profile(doc_name, target_name, name, tool_diameter,
                             final_depth, stepover, stepdown, postprocessor, path)
+
+    def _create_standard_part_gui(self, doc_name: str, kind: str, name: str,
+                                  size, params):
+        try:
+            doc = FreeCAD.getDocument(doc_name)
+        except Exception as exc:
+            raise ValueError(f"Document '{doc_name}' not found.") from exc
+        # Generated parts are static non-primitive geometry, so restricted
+        # mode keeps this out like the rest of the geometry-creating family
+        # (the method is blocked before the helper runs).
+        return _create_standard_part(doc, kind, name, size, params)
 
     def _delete_object_gui(self, doc_name: str, obj_name: str):
         if self._policy.restricted:

@@ -54,6 +54,7 @@ from .operations import (
     create_pocket_operation,
     create_revolution_operation,
     create_sketch_operation,
+    create_standard_part_operation,
     delete_object_operation,
     dxf_to_solid_operation,
     edit_object_operation,
@@ -1437,6 +1438,63 @@ def export_validate(
     return export_validate_operation(get_freecad_connection(), doc_name,
                                      objects, formats, cad_tolerance_percent,
                                      mesh_tolerance_percent)
+
+
+@tool
+def create_standard_part(
+    ctx: Context,
+    doc_name: str,
+    kind: Literal["hex_bolt", "hex_nut", "washer", "spur_gear",
+                  "coil_spring", "ball_bearing", "i_beam"],
+    name: str = "StdPart",
+    size: str | None = None,
+    params: dict[str, Any] | None = None,
+) -> list[TextContent]:
+    """Generate a standard part (fastener, gear, spring, bearing, beam).
+
+    Parts are static ``Part::Feature`` geometry built along +Z from
+    reference dimension tables (ISO 4014/4017 heads, ISO 4032-style nut
+    heights, DIN 125A washers) -- nominal values, not a substitute for
+    the current standard revision; explicit ``params`` override any
+    tabulated value. Kinds and their ``params`` (all mm):
+
+    - ``hex_bolt``: ``length`` (shank, required); ``diameter`` unless a
+      ``size`` is given; ``head_width``/``head_height`` default from the
+      size table (or 1.6/0.65 x diameter).
+    - ``hex_nut``: ``diameter`` unless ``size`` given; ``width``
+      (across flats) and ``height`` default from the size table.
+    - ``washer``: with ``size`` the DIN 125A table fills
+      ``inner_diameter``/``outer_diameter``/``thickness``; without a size
+      all three are required.
+    - ``spur_gear``: ``module``, ``teeth`` (6..300), ``width`` required;
+      ``pressure_angle`` defaults to 20 (10..45); ``bore`` defaults to 0
+      and must stay inside the root circle. True involute flanks,
+      ha*=1, hf*=1.25, no profile shift.
+    - ``coil_spring``: ``wire_diameter``, ``coil_diameter`` (mean, must
+      exceed the wire), ``free_length`` (must exceed the wire),
+      ``active_coils`` (> 0) all required; plain-ended helicoid sweep.
+    - ``ball_bearing``: ``bore``, ``outer_diameter`` (> 1.2 x bore),
+      ``width`` required; ``ball_count`` defaults to 8. An envelope
+      (two rings plus ball spheres), not raceway-accurate geometry.
+    - ``i_beam``: ``height``, ``flange_width``, ``web_thickness``
+      (< flange width), ``flange_thickness`` (< height/2), ``length``
+      (extrusion) all required.
+
+    The response carries the created object's name, the resolved
+    parameters, volume, solid count and bounding box. Parameter errors
+    are reported before any geometry work; a failing generation leaves
+    the document untouched.
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        kind: Which standard part to generate.
+        name: Name for the created object (default "StdPart").
+        size: Fastener size designation "M5".."M24" (hex_bolt, hex_nut,
+            washer); its table values act as parameter defaults.
+        params: Kind-specific dimensions as documented above.
+    """
+    return create_standard_part_operation(get_freecad_connection(), doc_name,
+                                          kind, name, size, params)
 
 
 @tool

@@ -231,6 +231,13 @@ class FreeCADConnection:
         return self._call("export_validate", doc_name, objects, formats,
                           cad_tolerance_percent, mesh_tolerance_percent)
 
+    def create_standard_part(
+        self, doc_name: str, kind: str, name: str = "StdPart",
+        size: str | None = None, params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        return self._call("create_standard_part", doc_name, kind, name,
+                          size, params)
+
     def get_spreadsheet(self, doc_name: str, sheet_name: str) -> dict[str, Any]:
         return self._call("get_spreadsheet", doc_name, sheet_name)
 
