@@ -64,7 +64,11 @@ from typing import Any
 # (hex bolts, nuts, washers, involute spur gears, compression springs,
 # ball-bearing envelopes, I-beams) built from reference dimension tables;
 # static non-primitive geometry, blocked in restricted mode.
-PROTOCOL_VERSION = 28
+# Protocol 29 adds auto_mate: assembly auto-assembly from two element
+# references -- the tool infers a compatible joint type from the element
+# geometry, creates the joint and solves the assembly; solver-driven
+# modelling, blocked in restricted mode like the rest of the joint family.
+PROTOCOL_VERSION = 29
 
 try:
     __version__ = version("freecad-mcp")

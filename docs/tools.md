@@ -19,6 +19,7 @@
 | `create_link` | Create an App::Link placed copy of an existing object. |
 | `set_placement` | Set an object's placement (position and/or rotation). |
 | `create_joint` | Create an assembly joint (Fixed/Revolute/...) between two object references. |
+| `auto_mate` | Infer a joint type from two element references, create the joint and solve the assembly. |
 | `ground_component` | Fix one assembly component in place. |
 | `solve_assembly` | Run the assembly solver so the joints are satisfied. |
 | `list_joints` | List the joints and grounded components of an assembly (read-only). |
@@ -339,6 +340,22 @@ parts satisfy the joints; `list_joints` inventories joints and grounded
 components. The joint tools need the FreeCAD GUI (RPC running inside
 FreeCAD); creating, grounding and solving are blocked in restricted mode,
 the inventory stays read-only.
+
+`auto_mate` is the one-call assembly helper: it takes two element
+references — `{"object", "element"}`, the element being a Face, Edge or
+Vertex name (an optional `vertex` key overrides the derived attachment
+point) — classifies the geometry, infers a compatible joint type
+(cylinder+cylinder or circle+circle -> Revolute, plane+plane,
+cylinder+plane -> Fixed, sphere+sphere -> Ball, vertex+vertex -> Fixed;
+Revolute needs parallel axes), creates the joint and solves the assembly.
+Without an explicit `vertex` the attachment point is the element's
+canonical joint-system origin (circle centre, face centre of gravity,
+cylinder axis point, sphere centre); `joint_type` overrides the inference
+and `name` defaults to `AutoMate_<obj1>_<obj2>`. Ground one component
+first for predictable movement. The joint is reported with its inferred
+type, the resolved references and the element kinds; a failed solve keeps
+the created joint and reports it. Like the rest of the joint family it is
+blocked in restricted mode.
 
 ## Measurements
 

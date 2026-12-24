@@ -55,6 +55,10 @@ BLOCKED_METHODS = {
     # Protocol 13: assembly joints are advanced solver-driven modelling; the
     # solver moves parts, so creating, grounding and solving stay blocked.
     "create_joint", "ground_component", "solve_assembly",
+    # Protocol 29: auto_mate infers a joint type from element geometry and
+    # then creates and solves, so it is blocked like the rest of the joint
+    # family (the inference alone needs no RPC access).
+    "auto_mate",
     # Protocol 14: DXF profiles are extruded into new geometry, blocked like
     # the rest of the geometry-creating family (import_file).
     "dxf_to_solid",

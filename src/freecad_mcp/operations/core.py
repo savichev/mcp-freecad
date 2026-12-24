@@ -524,6 +524,41 @@ def create_joint_operation(
         return error_response(f"Failed to create joint: {str(e)}")
 
 
+def auto_mate_operation(
+    freecad: FreeCADConnection,
+    only_text_feedback: bool,
+    doc_name: str,
+    reference1: dict[str, Any],
+    reference2: dict[str, Any],
+    joint_type: str | None = None,
+    name: str | None = None,
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: str = "Isometric",
+) -> ToolResponse:
+    try:
+        res = freecad.auto_mate(
+            doc_name, reference1, reference2, joint_type, name, assembly_name,
+        )
+        if res.get("success"):
+            skip_screenshot = only_text_feedback or not include_screenshot
+            screenshot = None if skip_screenshot else _optional_screenshot(freecad, view_name, doc_name)
+            inferred = " (inferred)" if res.get("joint_type_inferred") else ""
+            summary = (
+                f"Auto-mate joint '{res['joint_name']}' ({res['joint_type']}{inferred}) "
+                f"created in assembly '{res['assembly']}' and solved."
+            )
+            response = json_response({"summary": summary, **res})
+            return add_screenshot_if_available(response, screenshot, skip_screenshot)
+        return ErrorResponse(json_response({
+            "summary": f"Auto-mate failed: {res.get('error')}",
+            **res,
+        }))
+    except Exception as e:
+        logger.error(f"Failed to auto-mate: {str(e)}")
+        return error_response(f"Failed to auto-mate: {str(e)}")
+
+
 def ground_component_operation(
     freecad: FreeCADConnection,
     only_text_feedback: bool,

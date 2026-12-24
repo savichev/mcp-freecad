@@ -34,6 +34,7 @@ from .operations import (
     add_drawing_dimension_operation,
     add_drawing_section_operation,
     audit_model_operation,
+    auto_mate_operation,
     boolean_operation_operation,
     cam_profile_operation,
     chamfer_operation,
@@ -202,6 +203,9 @@ RESTRICTED_TOOLS = frozenset({
     # Protocol 13: assembly joints are solver-driven modelling; the joint
     # inventory (list_joints) stays visible as read-only diagnostics.
     "create_joint", "ground_component", "solve_assembly",
+    # Protocol 29: auto_mate infers a joint type and then creates and solves,
+    # blocked like the rest of the joint family.
+    "auto_mate",
     # Protocol 14: DXF-to-solid extrusion creates geometry, blocked like
     # import_file.
     "dxf_to_solid",
@@ -3208,6 +3212,61 @@ def create_joint(
         joint_type,
         reference1,
         reference2,
+        assembly_name,
+        include_screenshot,
+        view_name,
+    )
+
+
+@tool
+def auto_mate(
+    ctx: Context,
+    doc_name: str,
+    reference1: dict[str, Any],
+    reference2: dict[str, Any],
+    joint_type: str | None = None,
+    name: str | None = None,
+    assembly_name: str | None = None,
+    include_screenshot: bool = True,
+    view_name: ViewName = "Isometric",
+) -> list[TextContent | ImageContent]:
+    """Auto-assemble two parts: infer the joint type from element geometry, create it and solve.
+
+    Works with FreeCAD 1.1's Assembly workbench (Assembly::AssemblyObject,
+    create one first with create_object). Each reference names one element
+    to mate: ``{"object": "Shaft", "element": "Face1"}`` -- the element is a
+    Face, Edge or Vertex name on the object; an optional ``vertex`` key
+    overrides the auto-derived attachment point (by default the element's
+    canonical joint-system origin: circle centre, face centre of gravity,
+    cylinder axis point, sphere centre). The joint type is inferred from the
+    element geometry: cylinder+cylinder -> Revolute, plane+plane -> Fixed,
+    cylinder+plane -> Fixed, sphere+sphere -> Ball, circle+circle ->
+    Revolute, vertex+vertex -> Fixed; anything else needs an explicit
+    ``joint_type``. Revolute inference requires parallel axes. The joint is
+    created (pre-solving the parts) and the assembly is then solved; ground
+    one component first with ground_component for predictable movement.
+
+    The tool needs the FreeCAD GUI (RPC running inside FreeCAD).
+
+    Args:
+        doc_name: Name of the FreeCAD document.
+        reference1: First element to mate: {"object", "element"[, "vertex"]}.
+        reference2: Second element to mate: {"object", "element"[, "vertex"]}.
+        joint_type: Override the inference (Fixed, Revolute, Cylindrical, Slider, Ball, Distance, Parallel, Perpendicular, Angle, RackPinion, Screw, Gears, Belt).
+        name: Name for the joint object; defaults to AutoMate_<obj1>_<obj2>.
+        assembly_name: Assembly to join; defaults to the document's only assembly.
+        include_screenshot: Whether to return a screenshot of the model (default True).
+            Set to False to save tokens when visual feedback is not needed.
+        view_name: The view orientation of the returned screenshot (default "Isometric").
+    """
+    return auto_mate_operation(
+        get_freecad_connection(),
+        state.only_text_feedback,
+        doc_name,
+        reference1,
+        reference2,
+        joint_type,
+        name,
         assembly_name,
         include_screenshot,
         view_name,

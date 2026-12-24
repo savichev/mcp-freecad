@@ -14,10 +14,11 @@ upstream version they are based on.
 ### Added
 
 - `create_standard_part` — parametric standard-part generation: hex bolts, hex nuts and plain washers from `M5`..`M24` designations (ISO 4014/4017 heads, ISO 4032-style nut heights, DIN 125A washers as nominal reference tables, overridable with explicit parameters), true-involute spur gears (module, teeth, width, pressure angle, optional bore), helical compression springs (plain-ended helicoid sweeps), ball-bearing envelopes (two rings plus ball spheres on the pitch circle) and I-beam profiles. Parts are static `Part::Feature` geometry built along +Z; the reply reports the resolved parameters, volume, solid count and bounding box. Parameter errors are reported before any geometry work, and a failing generation leaves the document untouched.
+- `auto_mate` — one-call assembly auto-assembly: two element references (`{"object", "element"}`, a Face/Edge/Vertex name, optional `vertex` override) are classified by geometry and a compatible joint type is inferred (cylinder+cylinder or circle+circle → Revolute with a parallel-axes check, plane+plane and cylinder+plane → Fixed, sphere+sphere → Ball, vertex+vertex → Fixed); `joint_type` overrides the inference. Without an explicit `vertex` the attachment point is the element's canonical joint-system origin (circle centre, face centre of gravity, cylinder axis point, sphere centre), the same reference shape the Assembly GUI produces on a centre click. The joint is created through the existing joint machinery (pre-solve included) and the assembly is then solved; the reply reports the inferred type, the resolved references and the element kinds, and a failed solve keeps the created joint and reports it. Ground one component first for predictable movement.
 
 ### Changed
 
-- RPC protocol version bumped to 28 (one new method). `create_standard_part` is blocked in restricted mode like the rest of the geometry-creating family (`dxf_to_solid`, `cam_profile`): generated parts are static non-primitive geometry.
+- RPC protocol version bumped to 28 and 29 (one new method each). `create_standard_part` is blocked in restricted mode like the rest of the geometry-creating family (`dxf_to_solid`, `cam_profile`): generated parts are static non-primitive geometry. `auto_mate` is blocked like the rest of the joint family (`create_joint`, `ground_component`, `solve_assembly`): it creates and solves joints, and the solver moves parts.
 
 ## [0.11.0] - 2026-12-24
 

@@ -24,6 +24,7 @@ from rpc_server.assembly_joints import (
     list_joints as _list_joints,
     solve_assembly as _solve_assembly,
 )
+from rpc_server.auto_mate import auto_mate as _auto_mate
 from rpc_server.dxf_solid import dxf_to_solid as _dxf_to_solid
 from rpc_server.cam import cam_profile as _cam_profile
 from rpc_server.standard_parts import create_standard_part as _create_standard_part
@@ -676,6 +677,21 @@ class FreeCADRPC:
             return res
         return {"success": False, "error": str(res)}
 
+    def auto_mate(self, doc_name: str, reference1: Any, reference2: Any,
+                  joint_type: str | None = None, name: str | None = None,
+                  assembly_name: str | None = None) -> dict[str, Any]:
+        """Infer a joint type from two element references, mate and solve."""
+        self._require_method("auto_mate")
+        res = self._dispatch_gui(
+            lambda: self._auto_mate_gui(
+                doc_name, reference1, reference2, joint_type, name, assembly_name,
+            ),
+            operation_name="auto_mate",
+        )
+        if isinstance(res, dict):
+            return res
+        return {"success": False, "error": str(res)}
+
     def ground_component(self, doc_name: str, object_name: str,
                          assembly_name: str | None = None) -> dict[str, Any]:
         """Fix one assembly component in place."""
@@ -1314,6 +1330,14 @@ class FreeCADRPC:
                           reference1: Any, reference2: Any,
                           assembly_name: str | None):
         return _create_joint(doc_name, name, joint_type, reference1, reference2, assembly_name)
+
+    def _auto_mate_gui(self, doc_name: str, reference1: Any, reference2: Any,
+                       joint_type: str | None, name: str | None,
+                       assembly_name: str | None):
+        # Auto-mate is blocked before the helper runs (it creates and solves
+        # joints); the module does its own document lookup like create_joint.
+        return _auto_mate(doc_name, reference1, reference2, joint_type, name,
+                          assembly_name)
 
     def _ground_component_gui(self, doc_name: str, object_name: str,
                               assembly_name: str | None):

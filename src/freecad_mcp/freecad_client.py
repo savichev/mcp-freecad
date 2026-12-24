@@ -509,6 +509,17 @@ class FreeCADConnection:
                 doc_name, name, joint_type, reference1, reference2, assembly_name,
             )
 
+    def auto_mate(self, doc_name: str, reference1: dict[str, Any],
+                  reference2: dict[str, Any], joint_type: str | None = None,
+                  name: str | None = None,
+                  assembly_name: str | None = None) -> dict[str, Any]:
+        if self.restricted_mode:
+            raise PermissionError("RESTRICTED_MODE: assembly joints are disabled")
+        with self._make_proxy(self._timeout) as proxy:
+            return proxy.auto_mate(
+                doc_name, reference1, reference2, joint_type, name, assembly_name,
+            )
+
     def ground_component(self, doc_name: str, object_name: str,
                          assembly_name: str | None = None) -> dict[str, Any]:
         if self.restricted_mode:
